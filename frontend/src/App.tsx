@@ -476,6 +476,7 @@ export default function App() {
             </Suspense>
           ) : (
             <MetroMap
+              isMobile={isMobile}
               journey={selectedMapLine ? null : activeJourney}
               from={selectedMapLine ? null : from}
               to={selectedMapLine ? null : to}

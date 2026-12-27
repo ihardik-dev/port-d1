@@ -397,6 +397,7 @@ function computeFitBox(
 }
 
 type MetroMapProps = {
+  isMobile: boolean
   journey: Journey | null
   selectedLine: string | null
   from: Station | null
@@ -409,6 +410,7 @@ type MetroMapProps = {
 }
 
 export default function MetroMap({
+  isMobile,
   journey,
   selectedLine,
   from,
@@ -872,8 +874,8 @@ export default function MetroMap({
   const markerScale = Math.min(1.08, 1 / Math.pow(zoomRatio, 0.65))
   const svgUnitsPerPixel = mapSize ? 1 / getMapScale(viewBox, mapSize) : 1
   const labelFontSize = STATION_LABEL_SIZE_PX * svgUnitsPerPixel
-  const showInterchangeLabels = zoomRatio >= 1.45
-  const showAllStationLabels = zoomRatio >= 1.9
+  const showInterchangeLabels = !isMobile && zoomRatio >= 1.45
+  const showAllStationLabels = isMobile ? viewBox.w <= MIN_W : zoomRatio >= 1.9
 
   const placedPlaques = useMemo(() => {
     if (!journey || !mapSize || routeInfo.labelStations.length === 0) return []
