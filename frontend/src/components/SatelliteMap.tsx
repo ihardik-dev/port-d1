@@ -134,6 +134,7 @@ export default function SatelliteMap({
       attributionControl: false,
       minZoom: 10,
       maxZoom: 18,
+      zoomSnap: 0.25,
       maxBounds: bounds.panBounds,
       maxBoundsViscosity: 1.0,
       worldCopyJump: false,
@@ -181,7 +182,8 @@ export default function SatelliteMap({
     const networkLayer = L.layerGroup().addTo(map)
     const routeLayer = L.layerGroup().addTo(map)
 
-    map.fitBounds(bounds.strict, getFitPadding())
+    map.fitBounds(bounds.strict, { ...getFitPadding(), animate: false })
+    map.zoomIn(0.25, { animate: false })
     setZoomLevel(map.getZoom())
 
     map.on('zoomend', () => setZoomLevel(map.getZoom()))
