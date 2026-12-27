@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
 import { getLineMeta, getLineVarName, LINE_ORDER, sortLineKeys } from '../lib/lines'
 import {
@@ -11,6 +11,7 @@ import {
   VIEW_WIDTH,
 } from '../lib/network'
 import type { Journey, NetworkStation, Station } from '../types'
+import { getRoutePulseDurationMs, ROUTE_PULSE_HEIGHT, ROUTE_PULSE_TRAIN_PATH, ROUTE_PULSE_WIDTH } from '../lib/routePulse'
 import {
   CloseIcon,
   MinusIcon,
@@ -434,6 +435,8 @@ export default function MetroMap({
 
   const [viewBox, setViewBox] = useState<ViewBox>(() => getFullViewForViewport())
   const viewBoxRef = useRef<ViewBox>(viewBox)
+  const hasFittedInitialView = useRef(false)
+  const lastFocusTrigger = useRef(focusStationTrigger)
   const [mapSize, setMapSize] = useState<MapSize | null>(null)
   const mapAspect = mapSize ? mapSize.height / mapSize.width : undefined
 
@@ -505,9 +508,13 @@ export default function MetroMap({
     }
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const svg = svgRef.current
     if (!svg) return
+    const initialSize = svg.getBoundingClientRect()
+    if (initialSize.width > 0 && initialSize.height > 0) {
+      setMapSize({ width: initialSize.width, height: initialSize.height })
+    }
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
       if (width > 0 && height > 0) setMapSize({ width, height })
@@ -516,18 +523,25 @@ export default function MetroMap({
     return () => observer.disconnect()
   }, [])
 
-  // Fit the route when the selected journey or map pane changes.
-  useEffect(() => {
+  // Fit before the first paint when returning from Satellite view with a journey.
+  useLayoutEffect(() => {
     if (!mapAspect) return
-    if (journey && journey.station_ids.length > 0) {
-      animateToBox(computeFitBox(journey.station_ids, 0.22, mapAspect))
-    } else if (!journey) {
-      animateToBox(getFullViewForViewport())
+    const target = journey?.station_ids.length
+      ? computeFitBox(journey.station_ids, 0.22, mapAspect)
+      : getFullViewForViewport()
+    if (!hasFittedInitialView.current) {
+      hasFittedInitialView.current = true
+      viewBoxRef.current = target
+      setViewBox(target)
+    } else {
+      animateToBox(target)
     }
   }, [journey, mapAspect, animateToBox])
 
   // Pan to station when clicked in itinerary
   useEffect(() => {
+    if (lastFocusTrigger.current === focusStationTrigger) return
+    lastFocusTrigger.current = focusStationTrigger
     if (!focusStationTrigger) return
     const station = STATION_BY_ID.get(focusStationTrigger.id)
     if (!station) return
@@ -580,7 +594,6 @@ export default function MetroMap({
     }
 
     const pulsePoints: Array<[number, number]> = []
-    let totalLen = 0
 
     journey.legs.forEach((leg, legIndex) => {
       if (leg.kind === 'walk') {
@@ -601,7 +614,6 @@ export default function MetroMap({
           if (sa && sb) {
             if (pulsePoints.length === 0) pulsePoints.push([sa.x, sa.y])
             pulsePoints.push([sb.x, sb.y])
-            totalLen += Math.hypot(sb.x - sa.x, sb.y - sa.y)
           }
         }
         return
@@ -634,7 +646,6 @@ export default function MetroMap({
           const [x1, y1, x2, y2] = offsetSegment(sa.x, sa.y, sb.x, sb.y, offset)
           if (pulsePoints.length === 0) pulsePoints.push([x1, y1])
           pulsePoints.push([x2, y2])
-          totalLen += Math.hypot(x2 - x1, y2 - y1)
         }
       }
     })
@@ -645,7 +656,6 @@ export default function MetroMap({
             .map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
             .join(' ')
         : ''
-    const pulseSeconds = Math.max(3.2, Math.min(9.5, totalLen / 72))
 
     const originId = journey.station_ids[0] ?? from?.id ?? null
     const destinationId = journey.station_ids[journey.station_ids.length - 1] ?? to?.id ?? null
@@ -683,7 +693,7 @@ export default function MetroMap({
       destinationId,
       labelStations,
       pulsePath,
-      pulseDuration: `${pulseSeconds.toFixed(2)}s`,
+      pulseDuration: `${getRoutePulseDurationMs(journey)}ms`,
       pulseKey: `${journey.station_ids.join('-')}-${journey.total_seconds}`,
     }
   }, [journey, from, to])
@@ -1137,17 +1147,17 @@ export default function MetroMap({
         {!prefersReducedMotion && routeInfo.pulsePath && (
           <g key={routeInfo.pulseKey} className="map-train-pulse" aria-hidden="true">
             <rect
-              x={-10 * markerScale}
-              y={-4.3 * markerScale}
-              width={20 * markerScale}
-              height={8.6 * markerScale}
-              rx={4.3 * markerScale}
+              x={-ROUTE_PULSE_WIDTH * markerScale / 2}
+              y={-ROUTE_PULSE_HEIGHT * markerScale / 2}
+              width={ROUTE_PULSE_WIDTH * markerScale}
+              height={ROUTE_PULSE_HEIGHT * markerScale}
+              rx={ROUTE_PULSE_HEIGHT * markerScale / 2}
               fill="var(--pulse-fill)"
               stroke="var(--pulse-stroke)"
               strokeWidth={0.85 * markerScale}
             />
             <path
-              d="M-5 1.6h9.7V.2L3-1.7h-8zm1.6-2.1H1m1.4 0H3"
+              d={ROUTE_PULSE_TRAIN_PATH}
               transform={`scale(${markerScale})`}
               fill="none"
               stroke="var(--pulse-stroke)"

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLineMeta, getLineStroke, LINE_ORDER, sortLineKeys } from '../lib/lines'
 import type { ThemeMode } from '../lib/lines'
 import { METRO_NETWORK, STATION_BY_ID } from '../lib/network'
+import { getRoutePulseDurationMs, ROUTE_PULSE_HEIGHT, ROUTE_PULSE_TRAIN_PATH, ROUTE_PULSE_WIDTH } from '../lib/routePulse'
 import type { Journey, NetworkStation, Station } from '../types'
 import {
   CloseIcon,
@@ -423,6 +424,7 @@ export default function SatelliteMap({
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (!reduced && pulseLatLngs.length >= 2) {
       const cumDist: number[] = [0]
+      const angles: number[] = []
       let total = 0
       for (let i = 0; i < pulseLatLngs.length - 1; i += 1) {
         const d = Math.hypot(
@@ -431,18 +433,29 @@ export default function SatelliteMap({
         )
         total += d
         cumDist.push(total)
+        const start = map.project(pulseLatLngs[i])
+        const end = map.project(pulseLatLngs[i + 1])
+        angles.push(Math.atan2(end.y - start.y, end.x - start.x))
       }
       if (total > 0) {
+        const halfWidth = ROUTE_PULSE_WIDTH / 2
+        const halfHeight = ROUTE_PULSE_HEIGHT / 2
+        const capsule = document.createElement('span')
+        capsule.className = 'sat-pulse-capsule'
+        capsule.innerHTML = `<svg width="22" height="11" viewBox="-11 -5.5 22 11" aria-hidden="true">
+          <rect x="${-halfWidth}" y="${-halfHeight}" width="${ROUTE_PULSE_WIDTH}" height="${ROUTE_PULSE_HEIGHT}" rx="${halfHeight}" fill="var(--pulse-fill)" stroke="var(--pulse-stroke)" stroke-width="0.85" />
+          <path d="${ROUTE_PULSE_TRAIN_PATH}" fill="none" stroke="var(--pulse-stroke)" stroke-width="0.8" stroke-linejoin="round" />
+        </svg>`
         const carIcon = L.divIcon({
           className: 'sat-pulse-icon',
-          html: '<span class="sat-pulse-dot"></span>',
-          iconSize: [12, 12],
-          iconAnchor: [6, 6],
+          html: capsule,
+          iconSize: [22, 11],
+          iconAnchor: [11, 5.5],
         })
         const marker = L.marker(pulseLatLngs[0], { icon: carIcon, interactive: false }).addTo(group)
         pulseMarkerRef.current = marker
 
-        const durationMs = Math.max(4000, Math.min(11000, total * 45000))
+        const durationMs = getRoutePulseDurationMs(journey)
         let startTime: number | null = null
 
         const step = (now: number) => {
@@ -458,6 +471,7 @@ export default function SatelliteMap({
           const lon =
             pulseLatLngs[idx][1] + (pulseLatLngs[idx + 1][1] - pulseLatLngs[idx][1]) * t
           marker.setLatLng([lat, lon])
+          capsule.style.transform = `rotate(${angles[idx]}rad)`
           pulseFrameRef.current = window.requestAnimationFrame(step)
         }
         pulseFrameRef.current = window.requestAnimationFrame(step)

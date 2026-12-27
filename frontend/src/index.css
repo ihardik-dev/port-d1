@@ -2012,19 +2012,15 @@ input:focus-visible,
   display: block;
 }
 
-/* Animated train pulse dot on Satellite map */
+/* Animated train capsule on the satellite map */
 .sat-pulse-icon {
   background: transparent;
   border: 0;
 }
 
-.sat-pulse-dot {
+.sat-pulse-capsule,
+.sat-pulse-capsule svg {
   display: block;
-  width: 12px;
-  height: 12px;
-  background: #ffffff;
-  border: 1px solid #111315;
-  border-radius: 50%;
 }
 
 @media (prefers-reduced-motion: reduce) {
