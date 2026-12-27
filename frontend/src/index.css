@@ -1081,7 +1081,6 @@ input:focus-visible,
 .route-card--active {
   background: var(--bg-surface);
   border-color: var(--border-strong);
-  box-shadow: inset 0 -3px 0 var(--ink-primary);
 }
 
 .route-card--single {
