@@ -24,25 +24,21 @@ import type { JourneyComparison, RouteOptionKey, Station } from './types'
 
 
 const QUICK_ROUTES: ReadonlyArray<{
-  label: string
   note: string
   from: Station
   to: Station
 }> = [
   {
-    label: 'Green Park → Tughlakabad Station',
     note: 'Interchange comparison',
     from: { id: '58', name: 'Green Park', lines: ['YELLOW'] },
     to: { id: '137', name: 'Tughlakabad Station', lines: ['VIOLET'] },
   },
   {
-    label: 'Punjabi Bagh West → Punjabi Bagh',
     note: 'Verified Green Line direct link',
     from: { id: '176', name: 'Punjabi Bagh West', lines: ['GREEN', 'PINK'] },
     to: { id: '33', name: 'Punjabi Bagh', lines: ['GREEN'] },
   },
   {
-    label: 'Dhaula Kuan → Noida Sector 51',
     note: 'Cross-city with skywalk transfers',
     from: { id: '156', name: 'Dhaula Kuan', lines: ['ORANGE/AIRPORT'] },
     to: { id: '500', name: 'Noida Sector 51', lines: ['AQUA'] },
@@ -662,15 +658,15 @@ export default function App() {
                         onClick={() => runQuickRoute(item.from, item.to)}
                       >
                         <div className="quick-item-top">
-                          <span className="quick-item-label">{item.label}</span>
+                          <span className="quick-item-label">
+                            {item.from.name} <LineStrip lines={item.from.lines} mode="code" />
+                            {' → '}
+                            {item.to.name} <LineStrip lines={item.to.lines} mode="code" />
+                          </span>
                           <ArrowRightIcon size={13} className="quick-item-arrow" />
                         </div>
                         <div className="quick-item-bottom">
                           <span className="quick-item-note">{item.note}</span>
-                          <LineStrip
-                            lines={[...item.from.lines, ...item.to.lines]}
-                            mode="dot"
-                          />
                         </div>
                       </button>
                     </li>

@@ -421,6 +421,8 @@ export default function MetroMap({
 }: MetroMapProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const riverPathId = useId()
+  const touchPoints = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ box: ViewBox; distance: number; x: number; y: number } | null>(null)
   const animRef = useRef<number | null>(null)
   const dragRef = useRef<{
     pointerId: number
@@ -736,6 +738,25 @@ export default function MetroMap({
       window.cancelAnimationFrame(animRef.current)
       animRef.current = null
     }
+    if (event.pointerType === 'touch') {
+      const points = touchPoints.current
+      points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (points.size >= 2) {
+        if (!pinch.current) {
+          const [a, b] = points.values()
+          pinch.current = {
+            box: viewBoxRef.current,
+            distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+          }
+        }
+        for (const id of points.keys()) event.currentTarget.setPointerCapture(id)
+        dragRef.current = null
+        setIsDragging(true)
+        return
+      }
+    }
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -746,6 +767,30 @@ export default function MetroMap({
   }
 
   function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
+    const points = touchPoints.current
+    if (points.has(event.pointerId)) {
+      points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      const gesture = pinch.current
+      if (gesture && points.size >= 2) {
+        const [a, b] = points.values()
+        const rect = event.currentTarget.getBoundingClientRect()
+        if (!rect.width || !rect.height) return
+        const { box, distance, x, y } = gesture
+        const w = Math.max(MIN_W, Math.min(VIEW_WIDTH * 1.55, box.w * distance / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))))
+        const h = w * VIEW_HEIGHT / VIEW_WIDTH
+        const centerX = rect.left + rect.width / 2
+        const centerY = rect.top + rect.height / 2
+        const startScale = getMapScale(box, rect)
+        const nextScale = getMapScale({ ...box, w, h }, rect)
+        setViewBox(clampView({
+          x: box.x + (box.w - w) / 2 + (x - centerX) / startScale - ((a.x + b.x) / 2 - centerX) / nextScale,
+          y: box.y + (box.h - h) / 2 + (y - centerY) / startScale - ((a.y + b.y) / 2 - centerY) / nextScale,
+          w,
+          h,
+        }))
+        return
+      }
+    }
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     const dxPx = event.clientX - drag.startX
@@ -772,6 +817,12 @@ export default function MetroMap({
   }
 
   function handlePointerUp(event: ReactPointerEvent<SVGSVGElement>) {
+    const points = touchPoints.current
+    if (points.delete(event.pointerId) && pinch.current) {
+      pinch.current = null
+      setIsDragging(false)
+      return
+    }
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     const didMove = drag.moved
