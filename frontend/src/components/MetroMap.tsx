@@ -333,10 +333,7 @@ function offsetSegment(
 }
 
 function getFullViewForViewport(): ViewBox {
-  if (typeof window !== 'undefined' && window.innerWidth > 900) {
-    return { x: -VIEW_WIDTH * 0.06, y: -VIEW_HEIGHT * 0.06, w: VIEW_WIDTH * 1.12, h: VIEW_HEIGHT * 1.12 }
-  }
-  return { x: 0, y: 120, w: VIEW_WIDTH, h: VIEW_HEIGHT }
+  return { x: -VIEW_WIDTH * 0.06, y: -VIEW_HEIGHT * 0.06, w: VIEW_WIDTH * 1.12, h: VIEW_HEIGHT * 1.12 }
 }
 
 function clampView(vb: ViewBox): ViewBox {
@@ -352,7 +349,6 @@ function clampView(vb: ViewBox): ViewBox {
 
 function computeFitBox(
   stationIds: string[],
-  padFactor = 0.28,
   containerAspect?: number,
 ): ViewBox {
   const coords = stationIds
@@ -383,21 +379,20 @@ function computeFitBox(
         ? window.innerHeight / window.innerWidth
         : aspect
 
-  // The docked desktop planner leaves the entire map available for fitting.
-  const mobilePadding = 1 + padFactor * 2
-  const neededVisibleW = spanX / (isDesktop ? 0.78 : 0.9 / mobilePadding)
-  const neededVisibleH = spanY / (isDesktop ? 0.76 : 0.34 / mobilePadding)
+  // Leave space for station plaques and map controls.
+  const neededVisibleW = spanX / (isDesktop ? 0.78 : 0.70)
+  const neededVisibleH = spanY / 0.76
 
   const widthPerUnit = Math.max(1, aspect / actualAspect)
   const heightPerUnit = Math.max(aspect, actualAspect)
   const fitWidth = Math.max(neededVisibleW / widthPerUnit, neededVisibleH / heightPerUnit)
-  const w = Math.max(isDesktop ? MIN_W : 260, Math.min(VIEW_WIDTH * 1.48, fitWidth))
+  const w = Math.max(MIN_W, Math.min(VIEW_WIDTH * 1.48, fitWidth))
   const h = w * aspect
 
   const cx = (minX + maxX) / 2
   const cy = (minY + maxY) / 2
   const camOffsetX = isDesktop ? w * widthPerUnit * 0.04 : 0
-  const camOffsetY = w * heightPerUnit * (isDesktop ? 0.035 : 0.24)
+  const camOffsetY = w * heightPerUnit * 0.035
   return clampView({ x: cx - w / 2 + camOffsetX, y: cy - h / 2 + camOffsetY, w, h })
 }
 
@@ -436,7 +431,6 @@ export default function MetroMap({
   const [viewBox, setViewBox] = useState<ViewBox>(() => getFullViewForViewport())
   const viewBoxRef = useRef<ViewBox>(viewBox)
   const hasFittedInitialView = useRef(false)
-  const lastFocusTrigger = useRef(focusStationTrigger)
   const [mapSize, setMapSize] = useState<MapSize | null>(null)
   const mapAspect = mapSize ? mapSize.height / mapSize.width : undefined
 
@@ -527,7 +521,7 @@ export default function MetroMap({
   useLayoutEffect(() => {
     if (!mapAspect) return
     const target = journey?.station_ids.length
-      ? computeFitBox(journey.station_ids, 0.22, mapAspect)
+      ? computeFitBox(journey.station_ids, mapAspect)
       : getFullViewForViewport()
     if (!hasFittedInitialView.current) {
       hasFittedInitialView.current = true
@@ -540,8 +534,6 @@ export default function MetroMap({
 
   // Pan to station when clicked in itinerary
   useEffect(() => {
-    if (lastFocusTrigger.current === focusStationTrigger) return
-    lastFocusTrigger.current = focusStationTrigger
     if (!focusStationTrigger) return
     const station = STATION_BY_ID.get(focusStationTrigger.id)
     if (!station) return
@@ -802,9 +794,9 @@ export default function MetroMap({
 
   function fitActiveRoute() {
     if (journey && journey.station_ids.length > 0) {
-      animateToBox(computeFitBox(journey.station_ids, 0.22, mapAspect))
+      animateToBox(computeFitBox(journey.station_ids, mapAspect))
     } else if (from && to) {
-      animateToBox(computeFitBox([from.id, to.id], 0.26, mapAspect))
+      animateToBox(computeFitBox([from.id, to.id], mapAspect))
     } else {
       animateToBox(getFullViewForViewport())
     }

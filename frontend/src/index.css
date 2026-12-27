@@ -374,10 +374,6 @@ input:focus-visible,
   border-right: 1px solid var(--border-hairline);
 }
 
-.sheet-handle {
-  display: none;
-}
-
 .planner-box {
   flex-shrink: 0;
   margin: 0 21px;
@@ -1752,10 +1748,74 @@ input:focus-visible,
   pointer-events: none;
 }
 
-/* ================================================================
-   Mobile Bottom-Sheet Drawer (<= 900px)
-   ================================================================ */
+.planner-card :is(.planner-box .btn, .picker-input, .quick-item-label, .nearest-trigger-btn, .nearest-input, .nearest-place-name, .nearest-station-name) {
+  font-size: calc(12px * var(--planner-text-scale, 1));
+}
+
+.planner-card :is(.picker-label, .quick-heading, .line-plate, .nearest-air-tag) {
+  font-size: calc(10px * var(--planner-text-scale, 1));
+}
+
+.planner-card :is(.quick-item-note, .sheet-footnote, .nearest-title, .nearest-hint, .nearest-status, .nearest-error, .nearest-distance) {
+  font-size: calc(11px * var(--planner-text-scale, 1));
+}
+
+.planner-card :is(.nearest-place-sub, .nearest-results-meta, .nearest-change-btn, .nearest-act-btn) {
+  font-size: calc(10.5px * var(--planner-text-scale, 1));
+}
+
+.planner-card .picker-status {
+  font-size: calc(12.5px * var(--planner-text-scale, 1));
+}
+
+.planner-card .picker-option-name {
+  font-size: calc(13px * var(--planner-text-scale, 1));
+}
+
+@media (min-width: 901px) {
+  .planner-card--opening {
+    --planner-text-scale: 1.2;
+  }
+
+  .app-viewport:has(.planner-card--opening) .app-brand {
+    font-size: 24px;
+  }
+
+  .app-viewport:has(.planner-card--opening) .app-subtitle {
+    font-size: 16.8px;
+  }
+
+  .app-viewport:has(.planner-card--opening) .utility-btn {
+    font-size: 14.4px;
+  }
+
+  .planner-card--opening .planner-box {
+    padding-block: 26px 18px;
+  }
+
+  .planner-card--opening .planner-actions {
+    margin-top: 18px;
+  }
+
+  .planner-card--opening .empty-state {
+    gap: 20px;
+  }
+
+  .planner-card--opening .quick-item {
+    padding-block: 16px;
+  }
+}
+
+/* Mobile planner and map screens */
 @media (max-width: 900px) {
+  .map-layer {
+    top: var(--header-height);
+  }
+
+  .app-viewport--map-open .app-subtitle {
+    display: none;
+  }
+
   .app-header {
     padding: 0 12px;
   }
@@ -1771,6 +1831,14 @@ input:focus-visible,
   .app-subtitle {
     padding-left: 8px;
     font-size: 12px;
+  }
+
+  .app-viewport:not(.app-viewport--map-open) .app-brand {
+    font-size: 20.15px;
+  }
+
+  .app-viewport:not(.app-viewport--map-open) :is(.app-subtitle, .utility-btn) {
+    font-size: 15.6px;
   }
 
   .utility-bar {
@@ -1822,66 +1890,75 @@ input:focus-visible,
     bottom: auto;
   }
 
-  /* Snappable Bottom Sheet */
   .planner-card {
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: var(--header-height) 0 0;
     width: 100%;
     border: 0;
-    border-top: 1px solid var(--border-hairline);
-    border-radius: var(--control-radius) var(--control-radius) 0 0;
-    transition: height 320ms var(--spring);
-    z-index: 32;
+    border-radius: 0;
   }
 
-  .planner-card--dragging {
-    transition: none;
-  }
-
-  .planner-card--peek {
-    height: 162px;
-  }
-
-  .planner-card--half {
-    height: 54dvh;
-  }
-
-  .planner-card--full {
-    height: calc(100dvh - var(--header-height) - 8px);
-  }
-
-  .sheet-handle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 24px;
-    flex-shrink: 0;
-    background: var(--bg-surface);
-    border-radius: inherit;
-    cursor: ns-resize;
-    touch-action: none;
-  }
-
-  .sheet-handle-bar {
-    width: 38px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--border-hairline);
+  .planner-card[hidden] {
+    display: none;
   }
 
   .planner-box {
     margin: 0 14px;
-    padding: 2px 0 12px;
+    padding: 12px 0;
+  }
+
+  .planner-card {
+    --planner-text-scale: 1.3;
+  }
+
+  .mobile-show-map {
+    width: 100%;
+    margin-bottom: 12px;
   }
 
   .sheet-scroll {
     padding: 14px;
   }
 
+  .planner-card--opening .planner-box {
+    padding: 18px 0 16px;
+  }
+
+  .planner-card--opening .mobile-show-map {
+    margin-bottom: 20px;
+  }
+
+  .planner-card--opening :is(.picker-input-wrap, .btn) {
+    height: 40px;
+  }
+
+  .planner-card--opening .planner-actions {
+    margin-top: 18px;
+  }
+
+  .planner-card--opening .empty-state {
+    gap: 22px;
+  }
+
+  .planner-card--opening .quick-item {
+    padding-block: 17px;
+  }
+
   .picker-clear {
     opacity: 1;
+  }
+}
+
+@media (max-width: 375px) {
+  .app-viewport:not(.app-viewport--map-open) .app-title {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1;
+  }
+
+  .app-viewport:not(.app-viewport--map-open) .app-subtitle {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 

@@ -45,12 +45,14 @@ function computeDmrcBounds() {
   const isDesktop = typeof window !== 'undefined' && window.innerWidth > 900
   // Slight extra west pad on desktop so western lines can always be pulled clear of floating card
   const westPad = isDesktop ? lonPad * 3.2 : lonPad
-  // Allow the camera to move south far enough to frame a route above the mobile sheet.
-  const southPad = isDesktop ? latPad : latPad * 3
+  const overviewPadding = isDesktop ? 1 : 0.25
   return {
-    strict: L.latLngBounds([minLat - latPad, minLon - lonPad], [maxLat + latPad, maxLon + lonPad]),
+    strict: L.latLngBounds(
+      [minLat - latPad * overviewPadding, minLon - lonPad * overviewPadding],
+      [maxLat + latPad * overviewPadding, maxLon + lonPad * overviewPadding],
+    ),
     panBounds: L.latLngBounds(
-      [minLat - southPad, minLon - westPad],
+      [minLat - latPad, minLon - westPad],
       [maxLat + latPad, maxLon + lonPad],
     ),
   }
@@ -65,9 +67,13 @@ function getFitPadding(): { paddingTopLeft: L.PointExpression; paddingBottomRigh
     }
   }
   return {
-    paddingTopLeft: [24, 68],
-    paddingBottomRight: [56, Math.round(window.innerHeight * 0.56)],
+    paddingTopLeft: [20, 48],
+    paddingBottomRight: [48, 48],
   }
+}
+
+function getOverviewPadding(): L.FitBoundsOptions {
+  return window.innerWidth > 900 ? getFitPadding() : { padding: [20, 24] }
 }
 
 function fitRoute(map: L.Map, stationIds: string[]): boolean {
@@ -155,7 +161,7 @@ export default function SatelliteMap({
     const map = L.map(containerRef.current, {
       zoomControl: false,
       attributionControl: false,
-      minZoom: 10,
+      minZoom: window.innerWidth > 900 ? 10 : 8,
       maxZoom: 18,
       zoomSnap: 0.25,
       maxBounds: bounds.panBounds,
@@ -205,8 +211,8 @@ export default function SatelliteMap({
     const networkLayer = L.layerGroup().addTo(map)
     const routeLayer = L.layerGroup().addTo(map)
 
-    map.fitBounds(bounds.strict, { ...getFitPadding(), animate: false })
-    map.zoomIn(0.25, { animate: false })
+    map.fitBounds(bounds.strict, { ...getOverviewPadding(), animate: false })
+    if (window.innerWidth > 900) map.zoomIn(0.25, { animate: false })
     setZoomLevel(map.getZoom())
 
     map.on('zoomend', () => setZoomLevel(map.getZoom()))
@@ -504,7 +510,7 @@ export default function SatelliteMap({
     const map = mapRef.current
     if (!map) return
     if (journey && fitRoute(map, journey.station_ids)) return
-    map.fitBounds(bounds.strict, getFitPadding())
+    map.fitBounds(bounds.strict, getOverviewPadding())
   }
 
   const zoomClass =
@@ -695,7 +701,7 @@ export default function SatelliteMap({
               setLockedLegendLine(null)
               setHoveredLegendLine(null)
               setShowAllLines(false)
-              mapRef.current?.fitBounds(bounds.strict, getFitPadding())
+              mapRef.current?.fitBounds(bounds.strict, getOverviewPadding())
             }}
           >
             <ResetIcon size={14} />

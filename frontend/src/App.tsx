@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -22,7 +21,6 @@ import type { ThemeMode } from './lib/lines'
 import { METRO_NETWORK, STATION_BY_ID } from './lib/network'
 import type { JourneyComparison, RouteOptionKey, Station } from './types'
 
-type SheetSnap = 'peek' | 'half' | 'full'
 
 const QUICK_ROUTES: ReadonlyArray<{
   label: string
@@ -114,9 +112,9 @@ export default function App() {
   const [error, setError] = useState('')
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle')
   const [pickerReset, setPickerReset] = useState(0)
-  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half')
-  const [dragOffsetY, setDragOffsetY] = useState(0)
-  const [isSheetDragging, setIsSheetDragging] = useState(false)
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches)
+  const [showMobileMap, setShowMobileMap] = useState(false)
+  const mobileMapOpen = isMobile && showMobileMap
   const [highlightedStationId, setHighlightedStationId] = useState<string | null>(null)
   const [nearestOpen, setNearestOpen] = useState(false)
   const [focusStationTrigger, setFocusStationTrigger] = useState<{
@@ -127,7 +125,13 @@ export default function App() {
   const fromInputRef = useRef<HTMLInputElement>(null)
   const activeRequest = useRef<AbortController | null>(null)
   const copyTimer = useRef<number | null>(null)
-  const sheetDragRef = useRef<{ pointerId: number; startY: number; moved: boolean } | null>(null)
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 900px)')
+    const update = () => setIsMobile(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
 
   // Apply theme attribute & persist
   useEffect(() => {
@@ -153,9 +157,6 @@ export default function App() {
         return
       }
       event.preventDefault()
-      if (window.innerWidth <= 900) {
-        setSheetSnap('full')
-      }
       fromInputRef.current?.focus()
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -194,7 +195,6 @@ export default function App() {
         }
         setSelectedOption(results.fastest ? 'fastest' : 'fewest_transfers')
         setJourneys(results)
-        setSheetSnap('half')
       } catch {
         if (!controller.signal.aborted) {
           setError('Could not load this route. Make sure the FastAPI backend is running on port 8000.')
@@ -241,7 +241,6 @@ export default function App() {
     setTo(null)
     setPickerReset((value) => value + 1)
     clearJourneys()
-    setSheetSnap('half')
   }
 
   function toggleTheme() {
@@ -282,9 +281,6 @@ export default function App() {
     setError('')
     setHighlightedStationId(null)
     clearCopyStatus()
-    if (window.innerWidth <= 900) {
-      setSheetSnap('half')
-    }
 
     try {
       const results = await fetchJourneys(origin.id, destination.id, controller.signal)
@@ -317,6 +313,7 @@ export default function App() {
   }
 
   function handleMapPickOrigin(station: Station) {
+    setShowMobileMap(false)
     setFrom(station)
     clearJourneys()
     if (to && to.id !== station.id) {
@@ -325,6 +322,7 @@ export default function App() {
   }
 
   function handleMapPickDestination(station: Station) {
+    setShowMobileMap(false)
     setTo(station)
     clearJourneys()
     if (from && from.id !== station.id) {
@@ -337,52 +335,7 @@ export default function App() {
       id: stationId,
       nonce: (prev?.nonce ?? 0) + 1,
     }))
-    if (window.innerWidth <= 900) {
-      setSheetSnap('peek')
-    }
-  }
-
-  // Mobile bottom sheet drag handlers
-  function handleHandlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (window.innerWidth > 900) return
-    sheetDragRef.current = {
-      pointerId: event.pointerId,
-      startY: event.clientY,
-      moved: false,
-    }
-    setIsSheetDragging(true)
-    setDragOffsetY(0)
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-
-  function handleHandlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = sheetDragRef.current
-    if (!drag || drag.pointerId !== event.pointerId) return
-    const dy = event.clientY - drag.startY
-    if (Math.abs(dy) > 4) drag.moved = true
-    setDragOffsetY(dy)
-  }
-
-  function handleHandlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = sheetDragRef.current
-    if (!drag || drag.pointerId !== event.pointerId) return
-    const dy = event.clientY - drag.startY
-    const moved = drag.moved
-    sheetDragRef.current = null
-    setIsSheetDragging(false)
-    setDragOffsetY(0)
-
-    if (!moved) {
-      // Tap cycles cleanly
-      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'half'))
-      return
-    }
-
-    if (dy < -60) {
-      setSheetSnap((prev) => (prev === 'peek' ? 'half' : 'full'))
-    } else if (dy > 60) {
-      setSheetSnap((prev) => (prev === 'full' ? 'half' : 'peek'))
-    }
+    if (isMobile) setShowMobileMap(true)
   }
 
   const hasResults = Boolean(journeys && (journeys.fastest || journeys.fewest_transfers))
@@ -400,13 +353,18 @@ export default function App() {
     : 'none'
 
   return (
-    <div className="app-viewport">
+    <div className={`app-viewport${mobileMapOpen ? ' app-viewport--map-open' : ''}`}>
       <header className="app-header">
         <h1 className="app-title">
           <span className="app-brand">Delhi Metro</span>
           <span className="app-subtitle">Route Planner</span>
         </h1>
         <div className="utility-bar" aria-label="Application controls">
+          {mobileMapOpen && (
+            <button type="button" className="utility-btn" onClick={() => setShowMobileMap(false)}>
+              Back to planner
+            </button>
+          )}
           <span className="utility-spec">
             {METRO_NETWORK.stations.length} STN · 11 LINES
           </span>
@@ -425,17 +383,36 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`map-layer map-layer--${mapMode}`} aria-label="Delhi Metro network map">
-        {mapMode === 'satellite' ? (
-          <Suspense
-            fallback={
-              <div className="sat-chunk-fallback" aria-live="polite">
-                Loading Satellite map…
-              </div>
-            }
-          >
-            <SatelliteMap
-              theme={theme}
+      {(!isMobile || mobileMapOpen) && (
+        <main
+          className={`map-layer map-layer--${mapMode}`}
+          aria-label="Delhi Metro network map"
+        >
+          {mapMode === 'satellite' ? (
+            <Suspense
+              fallback={
+                <div className="sat-chunk-fallback" aria-live="polite">
+                  Loading Satellite map…
+                </div>
+              }
+            >
+              <SatelliteMap
+                theme={theme}
+                journey={activeJourney}
+                from={from}
+                to={to}
+                highlightedStationId={highlightedStationId}
+                focusStationTrigger={focusStationTrigger}
+                onPickOrigin={handleMapPickOrigin}
+                onPickDestination={handleMapPickDestination}
+                  onSwitchToSchematic={() => {
+                    setFocusStationTrigger(null)
+                    setMapMode('schematic')
+                  }}
+              />
+            </Suspense>
+          ) : (
+            <MetroMap
               journey={activeJourney}
               from={from}
               to={to}
@@ -443,53 +420,34 @@ export default function App() {
               focusStationTrigger={focusStationTrigger}
               onPickOrigin={handleMapPickOrigin}
               onPickDestination={handleMapPickDestination}
-              onSwitchToSchematic={() => setMapMode('schematic')}
+              onSwitchToSatellite={() => {
+                setFocusStationTrigger(null)
+                setMapMode('satellite')
+              }}
             />
-          </Suspense>
-        ) : (
-          <MetroMap
-            journey={activeJourney}
-            from={from}
-            to={to}
-            highlightedStationId={highlightedStationId}
-            focusStationTrigger={focusStationTrigger}
-            onPickOrigin={handleMapPickOrigin}
-            onPickDestination={handleMapPickDestination}
-            onSwitchToSatellite={() => setMapMode('satellite')}
-          />
-        )}
-      </main>
+          )}
+        </main>
+      )}
 
       <aside
-        className={`planner-card planner-card--${sheetSnap} ${isSheetDragging ? 'planner-card--dragging' : ''}`}
-        style={
-          isSheetDragging
-            ? { transform: `translateY(${Math.max(-200, Math.min(240, dragOffsetY))}px)` }
-            : undefined
-        }
+        className={`planner-card${!journeys && !loading && !error ? ' planner-card--opening' : ''}`}
+        hidden={mobileMapOpen}
         aria-label="Route planner"
       >
-        {/* Mobile grab handle */}
-        <div
-          className="sheet-handle"
-          role="button"
-          tabIndex={0}
-          aria-label={`Resize route panel (currently ${sheetSnap})`}
-          onPointerDown={handleHandlePointerDown}
-          onPointerMove={handleHandlePointerMove}
-          onPointerUp={handleHandlePointerUp}
-          onPointerCancel={handleHandlePointerUp}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'half'))
-            }
-          }}
-        >
-          <span className="sheet-handle-bar" aria-hidden="true" />
-        </div>
-
         <div className="planner-box">
+          {isMobile && (
+            <button
+              type="button"
+              className="btn btn--secondary mobile-show-map"
+              onClick={() => {
+                setFocusStationTrigger(null)
+                setMapMode('schematic')
+                setShowMobileMap(true)
+              }}
+            >
+              Delhi metro map
+            </button>
+          )}
           <div className="picker-stack">
             <StationPicker
               key={`from-${pickerReset}`}
@@ -674,9 +632,6 @@ export default function App() {
                   className="nearest-trigger-btn"
                   onClick={() => {
                     setNearestOpen(true)
-                    if (window.innerWidth <= 900) {
-                      setSheetSnap('full')
-                    }
                   }}
                 >
                   <span className="nearest-trigger-left">
