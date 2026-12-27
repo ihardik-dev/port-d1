@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { formatMinutesRounded, getLineMeta } from '../lib/lines'
+import type { CSSProperties } from 'react'
+import { formatMinutesRounded, getLineVarName } from '../lib/lines'
 import { getLegDistanceKm, TRANSFER_BY_PAIR } from '../lib/network'
 import type { Journey, TrainLeg, WalkingLeg } from '../types'
 import { ChevronIcon, WalkIcon } from './Icons'
@@ -7,24 +8,27 @@ import { LineBadge } from './LineBadge'
 
 type ItineraryTimelineProps = {
   journey: Journey
+  journeyKey: string
   onHoverStation: (stationId: string | null) => void
   onFocusStation: (stationId: string) => void
 }
 
 function TrainLegRow({
   leg,
+  legIndex,
   isFirst,
   isLast,
   onHoverStation,
   onFocusStation,
 }: {
   leg: TrainLeg
+  legIndex: number
   isFirst: boolean
   isLast: boolean
   onHoverStation: (stationId: string | null) => void
   onFocusStation: (stationId: string) => void
 }) {
-  const meta = getLineMeta(leg.line)
+  const lineColor = `var(--line-${getLineVarName(leg.line)})`
   const board = leg.stops[0]
   const alight = leg.stops[leg.stops.length - 1]
   const intermediate = leg.stops.slice(1, -1)
@@ -35,7 +39,10 @@ function TrainLegRow({
   if (!board || !alight) return null
 
   return (
-    <li className="itin-leg">
+    <li
+      className="itin-leg itin-reveal"
+      style={{ '--leg-index': legIndex } as CSSProperties}
+    >
       {/* Boarding station */}
       <div
         className="itin-row itin-row--station"
@@ -46,11 +53,11 @@ function TrainLegRow({
         <div className="itin-track">
           <span
             className="itin-line-seg itin-line-seg--bottom"
-            style={{ backgroundColor: meta.color }}
+            style={{ backgroundColor: lineColor }}
           />
           <span
             className={`itin-node ${isFirst ? 'itin-node--origin' : 'itin-node--interchange'}`}
-            style={{ borderColor: isFirst ? '#161614' : meta.color }}
+            style={{ borderColor: isFirst ? 'var(--ink-primary)' : lineColor }}
           />
         </div>
         <div className="itin-content">
@@ -70,7 +77,7 @@ function TrainLegRow({
         <div className="itin-track">
           <span
             className="itin-line-seg itin-line-seg--full"
-            style={{ backgroundColor: meta.color }}
+            style={{ backgroundColor: lineColor }}
           />
         </div>
         <div className="itin-content">
@@ -110,7 +117,7 @@ function TrainLegRow({
                 >
                   <span
                     className="itin-subdot"
-                    style={{ borderColor: meta.color }}
+                    style={{ borderColor: lineColor }}
                     aria-hidden="true"
                   />
                   <span>{stop.name}</span>
@@ -131,11 +138,11 @@ function TrainLegRow({
         <div className="itin-track">
           <span
             className="itin-line-seg itin-line-seg--top"
-            style={{ backgroundColor: meta.color }}
+            style={{ backgroundColor: lineColor }}
           />
           <span
             className={`itin-node ${isLast ? 'itin-node--destination' : 'itin-node--interchange'}`}
-            style={{ borderColor: isLast ? '#161614' : meta.color }}
+            style={{ borderColor: isLast ? 'var(--ink-primary)' : lineColor }}
           />
         </div>
         <div className="itin-content">
@@ -152,11 +159,13 @@ function TrainLegRow({
 
 function WalkLegRow({
   leg,
+  legIndex,
   isLast,
   onHoverStation,
   onFocusStation,
 }: {
   leg: WalkingLeg
+  legIndex: number
   isLast: boolean
   onHoverStation: (stationId: string | null) => void
   onFocusStation: (stationId: string) => void
@@ -169,7 +178,10 @@ function WalkLegRow({
   const walkLabel = transfer ? `~${formatMinutesRounded(transfer.seconds)} walk` : 'Pedestrian link'
 
   return (
-    <li className="itin-walk">
+    <li
+      className="itin-walk itin-reveal"
+      style={{ '--leg-index': legIndex } as CSSProperties}
+    >
       <div className="itin-row">
         <div className="itin-track">
           <span className="itin-walk-rail" aria-hidden="true" />
@@ -210,10 +222,7 @@ function WalkLegRow({
           onClick={() => onFocusStation(to.id)}
         >
           <div className="itin-track">
-            <span
-              className="itin-node itin-node--destination"
-              style={{ borderColor: '#161614' }}
-            />
+            <span className="itin-node itin-node--destination" />
           </div>
           <div className="itin-content">
             <div className="itin-station-row">
@@ -229,6 +238,7 @@ function WalkLegRow({
 
 export default function ItineraryTimeline({
   journey,
+  journeyKey,
   onHoverStation,
   onFocusStation,
 }: ItineraryTimelineProps) {
@@ -243,7 +253,7 @@ export default function ItineraryTimeline({
   }
 
   return (
-    <ol className="itin-list" aria-label="Step-by-step itinerary">
+    <ol key={journeyKey} className="itin-list" aria-label="Step-by-step itinerary">
       {journey.legs.map((leg, index) => {
         const isFirst = index === 0
         const isLast = index === journey.legs.length - 1
@@ -252,6 +262,7 @@ export default function ItineraryTimeline({
             <WalkLegRow
               key={`walk-${leg.stops[0]?.id ?? index}-${leg.stops[leg.stops.length - 1]?.id ?? index}-${index}`}
               leg={leg}
+              legIndex={index}
               isLast={isLast}
               onHoverStation={onHoverStation}
               onFocusStation={onFocusStation}
@@ -262,6 +273,7 @@ export default function ItineraryTimeline({
           <TrainLegRow
             key={`train-${leg.line}-${leg.stops[0]?.id ?? index}-${index}`}
             leg={leg}
+            legIndex={index}
             isFirst={isFirst}
             isLast={isLast}
             onHoverStation={onHoverStation}

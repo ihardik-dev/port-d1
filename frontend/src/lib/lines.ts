@@ -1,12 +1,16 @@
 import type { Journey, JourneyStop } from '../types'
 
+export type ThemeMode = 'light' | 'dark'
+
 export type LineMeta = {
   key: string
   label: string
   shortLabel: string
   code: string
   color: string
+  darkColor: string
   textColor: string
+  darkTextColor: string
 }
 
 export const LINE_ORDER = [
@@ -30,7 +34,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Red',
     code: 'R',
     color: '#C8232C',
+    darkColor: '#EF5350',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   YELLOW: {
     key: 'YELLOW',
@@ -38,7 +44,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Yellow',
     code: 'Y',
     color: '#E5B200',
+    darkColor: '#F5C830',
     textColor: '#161614',
+    darkTextColor: '#111214',
   },
   BLUE: {
     key: 'BLUE',
@@ -46,7 +54,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Blue',
     code: 'B',
     color: '#1450A3',
+    darkColor: '#4B8FF2',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   GREEN: {
     key: 'GREEN',
@@ -54,7 +64,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Green',
     code: 'G',
     color: '#1B8242',
+    darkColor: '#3CC46E',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   VIOLET: {
     key: 'VIOLET',
@@ -62,7 +74,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Violet',
     code: 'V',
     color: '#6A3D9A',
+    darkColor: '#A97BE0',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   PINK: {
     key: 'PINK',
@@ -70,7 +84,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Pink',
     code: 'P',
     color: '#D4528A',
+    darkColor: '#F075AB',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   MAGENTA: {
     key: 'MAGENTA',
@@ -78,7 +94,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Magenta',
     code: 'M',
     color: '#991F62',
+    darkColor: '#DC53A0',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   'ORANGE/AIRPORT': {
     key: 'ORANGE/AIRPORT',
@@ -86,7 +104,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Airport Exp',
     code: 'AE',
     color: '#D96218',
+    darkColor: '#F28B3D',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   AQUA: {
     key: 'AQUA',
@@ -94,7 +114,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Aqua',
     code: 'AQ',
     color: '#009E8E',
+    darkColor: '#2EC9B8',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   GRAY: {
     key: 'GRAY',
@@ -102,7 +124,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Gray',
     code: 'GR',
     color: '#697077',
+    darkColor: '#A2A9B2',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
   RAPID: {
     key: 'RAPID',
@@ -110,7 +134,9 @@ export const LINE_META: Record<string, LineMeta> = {
     shortLabel: 'Rapid',
     code: 'RM',
     color: '#0082C8',
+    darkColor: '#45B2ED',
     textColor: '#FFFFFF',
+    darkTextColor: '#111214',
   },
 }
 
@@ -120,7 +146,9 @@ const FALLBACK_META: LineMeta = {
   shortLabel: 'Metro',
   code: 'M',
   color: '#5B5852',
+  darkColor: '#A2A9B2',
   textColor: '#FFFFFF',
+  darkTextColor: '#111214',
 }
 
 export function getLineMeta(lineKey: string): LineMeta {
@@ -134,6 +162,29 @@ export function getLineMeta(lineKey: string): LineMeta {
       code: normalized.slice(0, 2) || 'M',
     }
   )
+}
+
+export function getLineVarName(lineKey: string): string {
+  const normalized = lineKey.trim().toUpperCase()
+  if (normalized === 'ORANGE/AIRPORT') return 'airport'
+  if (normalized in LINE_META) return normalized.toLowerCase()
+  return 'unknown'
+}
+
+export function getLineStroke(lineKey: string, theme: ThemeMode): string {
+  const meta = getLineMeta(lineKey)
+  return theme === 'dark' ? meta.darkColor : meta.color
+}
+
+export function getLineBadgeColors(lineKey: string): {
+  backgroundColor: string
+  color: string
+} {
+  const token = getLineVarName(lineKey)
+  return {
+    backgroundColor: `var(--line-${token})`,
+    color: `var(--line-${token}-ink)`,
+  }
 }
 
 export function formatLineName(line: string): string {

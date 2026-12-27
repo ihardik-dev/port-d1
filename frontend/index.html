@@ -8,6 +8,15 @@
       content="Delhi Metro route planner comparing fastest and fewest-transfer journeys across 262 stations and 11 lines."
     />
     <title>Delhi Metro — Route Planner</title>
+    <script>
+      try {
+        var saved = localStorage.getItem('metro-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   AlertIcon,
   ArrowRightIcon,
   CheckIcon,
   CopyIcon,
+  MoonIcon,
   ResetIcon,
+  SunIcon,
   SwapIcon,
 } from './components/Icons'
 import ItineraryTimeline from './components/ItineraryTimeline'
@@ -13,8 +16,11 @@ import MetroMap from './components/MetroMap'
 import RouteComparisonCards from './components/RouteComparisonCards'
 import StationPicker from './components/StationPicker'
 import { sameJourney } from './lib/lines'
+import type { ThemeMode } from './lib/lines'
 import { METRO_NETWORK, STATION_BY_ID } from './lib/network'
 import type { JourneyComparison, RouteOptionKey, Station } from './types'
+
+type SheetSnap = 'peek' | 'half' | 'full'
 
 const QUICK_ROUTES: ReadonlyArray<{
   label: string
@@ -43,6 +49,14 @@ const QUICK_ROUTES: ReadonlyArray<{
 ]
 
 const EXAMPLE_ROUTE = QUICK_ROUTES[0]
+
+function getInitialTheme(): ThemeMode {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-theme')
+    if (attr === 'dark' || attr === 'light') return attr
+  }
+  return 'light'
+}
 
 function stationFromId(id: string, fallbackName: string): Station {
   const known = STATION_BY_ID.get(id)
@@ -78,6 +92,7 @@ async function fetchJourneys(
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme)
   const [from, setFrom] = useState<Station | null>(() => {
     const originId = new URLSearchParams(window.location.search).get('from')
     if (!originId) return null
@@ -95,7 +110,9 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle')
-  const [mobileTab, setMobileTab] = useState<'itinerary' | 'map'>('itinerary')
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half')
+  const [dragOffsetY, setDragOffsetY] = useState(0)
+  const [isSheetDragging, setIsSheetDragging] = useState(false)
   const [highlightedStationId, setHighlightedStationId] = useState<string | null>(null)
   const [focusStationTrigger, setFocusStationTrigger] = useState<{
     id: string
@@ -105,6 +122,17 @@ export default function App() {
   const fromInputRef = useRef<HTMLInputElement>(null)
   const activeRequest = useRef<AbortController | null>(null)
   const copyTimer = useRef<number | null>(null)
+  const sheetDragRef = useRef<{ pointerId: number; startY: number; moved: boolean } | null>(null)
+
+  // Apply theme attribute & persist
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    try {
+      window.localStorage.setItem('metro-theme', theme)
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [theme])
 
   // Focus From input on "/" shortcut when not editing a field
   useEffect(() => {
@@ -120,6 +148,9 @@ export default function App() {
         return
       }
       event.preventDefault()
+      if (window.innerWidth <= 900) {
+        setSheetSnap('full')
+      }
       fromInputRef.current?.focus()
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -158,6 +189,7 @@ export default function App() {
         }
         setSelectedOption(results.fastest ? 'fastest' : 'fewest_transfers')
         setJourneys(results)
+        setSheetSnap('half')
       } catch {
         if (!controller.signal.aborted) {
           setError('Could not load this route. Make sure the FastAPI backend is running on port 8000.')
@@ -203,7 +235,11 @@ export default function App() {
     setFrom(null)
     setTo(null)
     clearJourneys()
-    setMobileTab('itinerary')
+    setSheetSnap('half')
+  }
+
+  function toggleTheme() {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
   }
 
   async function copyLink() {
@@ -240,7 +276,9 @@ export default function App() {
     setError('')
     setHighlightedStationId(null)
     clearCopyStatus()
-    setMobileTab('itinerary')
+    if (window.innerWidth <= 900) {
+      setSheetSnap('half')
+    }
 
     try {
       const results = await fetchJourneys(origin.id, destination.id, controller.signal)
@@ -294,7 +332,50 @@ export default function App() {
       nonce: (prev?.nonce ?? 0) + 1,
     }))
     if (window.innerWidth <= 900) {
-      setMobileTab('map')
+      setSheetSnap('peek')
+    }
+  }
+
+  // Mobile bottom sheet drag handlers
+  function handleHandlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (window.innerWidth > 900) return
+    sheetDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      moved: false,
+    }
+    setIsSheetDragging(true)
+    setDragOffsetY(0)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function handleHandlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = sheetDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const dy = event.clientY - drag.startY
+    if (Math.abs(dy) > 4) drag.moved = true
+    setDragOffsetY(dy)
+  }
+
+  function handleHandlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = sheetDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const dy = event.clientY - drag.startY
+    const moved = drag.moved
+    sheetDragRef.current = null
+    setIsSheetDragging(false)
+    setDragOffsetY(0)
+
+    if (!moved) {
+      // Tap cycles cleanly
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'half'))
+      return
+    }
+
+    if (dy < -60) {
+      setSheetSnap((prev) => (prev === 'peek' ? 'half' : 'full'))
+    } else if (dy > 60) {
+      setSheetSnap((prev) => (prev === 'full' ? 'half' : 'peek'))
     }
   }
 
@@ -308,283 +389,298 @@ export default function App() {
         : (journeys.fewest_transfers ?? journeys.fastest)
     : null
 
+  const activeJourneyKey = activeJourney
+    ? `${selectedOption}-${activeJourney.station_ids.join('-')}-${activeJourney.total_seconds}`
+    : 'none'
+
   return (
-    <div className="app-shell">
-      {/* Top transit utility header */}
-      <header className="topbar">
-        <div className="topbar-brand">
-          <div className="topbar-titles">
-            <span className="topbar-name">Delhi Metro</span>
-            <span className="topbar-sub">Route Planner</span>
-          </div>
-          <span className="topbar-rule" aria-hidden="true" />
-          <span className="topbar-spec">
-            {METRO_NETWORK.stations.length} STN · 11 LINES
-          </span>
+    <div className="app-viewport">
+      {/* Full-bleed edge-to-edge interactive map canvas */}
+      <main className="map-layer" aria-label="Delhi Metro network map">
+        <MetroMap
+          journey={activeJourney}
+          from={from}
+          to={to}
+          highlightedStationId={highlightedStationId}
+          focusStationTrigger={focusStationTrigger}
+          onPickOrigin={handleMapPickOrigin}
+          onPickDestination={handleMapPickDestination}
+        />
+      </main>
+
+      {/* Floating top-right utility strip (desktop & mobile) */}
+      <div className="utility-bar" aria-label="Application controls">
+        <span className="utility-brand-mobile">Delhi Metro</span>
+        <span className="utility-spec">
+          {METRO_NETWORK.stations.length} STN · 11 LINES
+        </span>
+        <span className="utility-rule" aria-hidden="true" />
+        <button
+          type="button"
+          className="utility-btn"
+          title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          onClick={toggleTheme}
+        >
+          {theme === 'light' ? <MoonIcon size={13} /> : <SunIcon size={13} />}
+          <span className="utility-btn-text">{theme === 'light' ? 'Dark' : 'Light'}</span>
+        </button>
+        {(from || to || journeys) && (
+          <button type="button" className="utility-btn utility-btn--bordered" onClick={resetAll}>
+            <ResetIcon size={12} />
+            <span>Clear</span>
+          </button>
+        )}
+      </div>
+
+      {/* Floating planner & itinerary card (left rail on desktop, bottom-sheet drawer on mobile) */}
+      <aside
+        className={`planner-card planner-card--${sheetSnap} ${isSheetDragging ? 'planner-card--dragging' : ''}`}
+        style={
+          isSheetDragging
+            ? { transform: `translateY(${Math.max(-200, Math.min(240, dragOffsetY))}px)` }
+            : undefined
+        }
+        aria-label="Route planner"
+      >
+        {/* Mobile grab handle */}
+        <div
+          className="sheet-handle"
+          role="button"
+          tabIndex={0}
+          aria-label={`Resize route panel (currently ${sheetSnap})`}
+          onPointerDown={handleHandlePointerDown}
+          onPointerMove={handleHandlePointerMove}
+          onPointerUp={handleHandlePointerUp}
+          onPointerCancel={handleHandlePointerUp}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              setSheetSnap((prev) => (prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'half'))
+            }
+          }}
+        >
+          <span className="sheet-handle-bar" aria-hidden="true" />
         </div>
 
-        <div className="topbar-right">
-          <span className="topbar-hint">
-            Press <kbd>/</kbd> to search
+        {/* Brand header inside floating card (desktop) */}
+        <header className="card-header">
+          <div className="card-titles">
+            <span className="card-brand">Delhi Metro</span>
+            <span className="card-sub">Route Planner</span>
+          </div>
+          <span className="card-kbd-hint">
+            <kbd>/</kbd> search
           </span>
-          {(from || to || journeys) && (
-            <button type="button" className="topbar-reset" onClick={resetAll}>
-              <ResetIcon size={13} />
-              <span>Clear</span>
+        </header>
+
+        {/* Station search inputs */}
+        <div className="planner-box">
+          <div className="picker-stack">
+            <div className="picker-connector" aria-hidden="true" />
+            <StationPicker
+              label="From"
+              roleKind="origin"
+              placeholder="Origin station"
+              selected={from}
+              inputRef={fromInputRef}
+              onSelect={(station) => {
+                setFrom(station)
+                clearJourneys()
+              }}
+              onSubmitReady={findRoute}
+            />
+            <button
+              type="button"
+              className="swap-btn"
+              title="Swap origin and destination"
+              aria-label="Swap origin and destination"
+              disabled={!from && !to}
+              onClick={swapStations}
+            >
+              <SwapIcon size={14} />
             </button>
-          )}
-        </div>
-      </header>
-
-      {/* Mobile view switcher */}
-      <nav className="mobile-tabs" aria-label="View mode">
-        <button
-          type="button"
-          className={`mobile-tab ${mobileTab === 'itinerary' ? 'mobile-tab--active' : ''}`}
-          onClick={() => setMobileTab('itinerary')}
-        >
-          Itinerary
-          {hasResults && <span className="mobile-tab-dot" aria-hidden="true" />}
-        </button>
-        <button
-          type="button"
-          className={`mobile-tab ${mobileTab === 'map' ? 'mobile-tab--active' : ''}`}
-          onClick={() => setMobileTab('map')}
-        >
-          Network Map
-        </button>
-      </nav>
-
-      {/* Main split workspace */}
-      <main className="workspace">
-        {/* Left planning & itinerary sheet */}
-        <section
-          className={`sheet ${mobileTab === 'map' ? 'sheet--hidden-mobile' : ''}`}
-          aria-label="Route planner"
-        >
-          {/* Search stack */}
-          <div className="planner-box">
-            <div className="picker-stack">
-              <div className="picker-connector" aria-hidden="true" />
-              <StationPicker
-                label="From"
-                roleKind="origin"
-                placeholder="Origin station"
-                selected={from}
-                inputRef={fromInputRef}
-                onSelect={(station) => {
-                  setFrom(station)
-                  clearJourneys()
-                }}
-                onSubmitReady={findRoute}
-              />
-              <button
-                type="button"
-                className="swap-btn"
-                title="Swap origin and destination"
-                aria-label="Swap origin and destination"
-                disabled={!from && !to}
-                onClick={swapStations}
-              >
-                <SwapIcon size={14} />
-              </button>
-              <StationPicker
-                label="To"
-                roleKind="destination"
-                placeholder="Destination station"
-                selected={to}
-                onSelect={(station) => {
-                  setTo(station)
-                  clearJourneys()
-                }}
-                onSubmitReady={findRoute}
-              />
-            </div>
-
-            <div className="planner-actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={!from || !to || loading}
-                onClick={findRoute}
-              >
-                {loading ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" />
-                    <span>Calculating…</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Find route</span>
-                    <ArrowRightIcon size={14} />
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                className="btn btn--secondary"
-                disabled={loading}
-                onClick={() => runQuickRoute(EXAMPLE_ROUTE.from, EXAMPLE_ROUTE.to)}
-              >
-                Try example
-              </button>
-            </div>
+            <StationPicker
+              label="To"
+              roleKind="destination"
+              placeholder="Destination station"
+              selected={to}
+              onSelect={(station) => {
+                setTo(station)
+                clearJourneys()
+              }}
+              onSubmitReady={findRoute}
+            />
           </div>
 
-          {/* Scrollable results / empty / error body */}
-          <div className="sheet-scroll" aria-live="polite">
-            {error && (
-              <div className="notice notice--error" role="alert">
-                <AlertIcon size={15} className="notice-icon" />
-                <div className="notice-body">
-                  <div className="notice-title">Route request failed</div>
-                  <p className="notice-text">{error}</p>
-                  {from && to && (
-                    <button
-                      type="button"
-                      className="notice-retry"
-                      onClick={() => void loadRoute(from, to)}
-                    >
-                      Retry search
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+          <div className="planner-actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={!from || !to || loading}
+              onClick={findRoute}
+            >
+              {loading ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  <span>Calculating…</span>
+                </>
+              ) : (
+                <>
+                  <span>Find route</span>
+                  <ArrowRightIcon size={14} />
+                </>
+              )}
+            </button>
 
-            {loading && !journeys && (
-              <div className="skeleton-wrap" aria-label="Loading routes">
-                <div className="skeleton-grid">
-                  <div className="skeleton-card" />
-                  <div className="skeleton-card" />
-                </div>
-                <div className="skeleton-line skeleton-line--wide" />
-                <div className="skeleton-line" />
-                <div className="skeleton-line skeleton-line--short" />
-                <div className="skeleton-line" />
-              </div>
-            )}
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={loading}
+              onClick={() => runQuickRoute(EXAMPLE_ROUTE.from, EXAMPLE_ROUTE.to)}
+            >
+              Try example
+            </button>
+          </div>
+        </div>
 
-            {!loading && journeys && !hasResults && (
-              <div className="notice">
-                <AlertIcon size={15} className="notice-icon" />
-                <div className="notice-body">
-                  <div className="notice-title">No route found</div>
-                  <p className="notice-text">
-                    No valid connection exists between these stations in the current dataset.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {!loading && journeys && hasResults && activeJourney && (
-              <div className="results">
-                <div className="results-toolbar">
-                  <span className="results-eyebrow">Route comparison</span>
+        {/* Scrollable body */}
+        <div className="sheet-scroll" aria-live="polite">
+          {error && (
+            <div className="notice notice--error" role="alert">
+              <AlertIcon size={15} className="notice-icon" />
+              <div className="notice-body">
+                <div className="notice-title">Route request failed</div>
+                <p className="notice-text">{error}</p>
+                {from && to && (
                   <button
                     type="button"
-                    className={`copy-btn ${copyStatus === 'copied' ? 'copy-btn--ok' : ''}`}
-                    onClick={copyLink}
+                    className="notice-retry"
+                    onClick={() => void loadRoute(from, to)}
                   >
-                    {copyStatus === 'copied' ? (
-                      <>
-                        <CheckIcon size={13} />
-                        <span>Link copied</span>
-                      </>
-                    ) : copyStatus === 'error' ? (
-                      <span>Copy failed</span>
-                    ) : (
-                      <>
-                        <CopyIcon size={13} />
-                        <span>Share link</span>
-                      </>
-                    )}
+                    Retry search
                   </button>
-                </div>
-
-                <RouteComparisonCards
-                  fastest={journeys.fastest}
-                  fewest={journeys.fewest_transfers}
-                  isSame={isSame}
-                  selectedOption={selectedOption}
-                  onSelect={setSelectedOption}
-                />
-
-                <div className="itinerary-section">
-                  <div className="itinerary-header">
-                    <h2 className="itinerary-title">Itinerary</h2>
-                    <span className="itinerary-sub">Click a stop to locate on map</span>
-                  </div>
-                  <ItineraryTimeline
-                    journey={activeJourney}
-                    onHoverStation={setHighlightedStationId}
-                    onFocusStation={handleFocusStationFromItinerary}
-                  />
-                </div>
+                )}
               </div>
-            )}
+            </div>
+          )}
 
-            {!loading && !error && !journeys && (
-              <div className="empty-state">
-                <h1 className="empty-heading">Compare fastest &amp; fewest-transfer routes</h1>
-                <p className="empty-copy">
-                  Search any two stations across the Delhi Metro network, or click stations
-                  directly on the map.
+          {loading && !journeys && (
+            <div className="skeleton-wrap" aria-label="Loading routes">
+              <div className="skeleton-grid">
+                <div className="skeleton-card" />
+                <div className="skeleton-card" />
+              </div>
+              <div className="skeleton-line skeleton-line--wide" />
+              <div className="skeleton-line" />
+              <div className="skeleton-line skeleton-line--short" />
+              <div className="skeleton-line" />
+            </div>
+          )}
+
+          {!loading && journeys && !hasResults && (
+            <div className="notice">
+              <AlertIcon size={15} className="notice-icon" />
+              <div className="notice-body">
+                <div className="notice-title">No route found</div>
+                <p className="notice-text">
+                  No valid connection exists between these stations in the current dataset.
                 </p>
-
-                <div className="quick-section">
-                  <div className="quick-heading">Sample journeys</div>
-                  <ul className="quick-list">
-                    {QUICK_ROUTES.map((item) => (
-                      <li key={`${item.from.id}-${item.to.id}`}>
-                        <button
-                          type="button"
-                          className="quick-item"
-                          onClick={() => runQuickRoute(item.from, item.to)}
-                        >
-                          <div className="quick-item-top">
-                            <span className="quick-item-label">{item.label}</span>
-                            <ArrowRightIcon size={13} className="quick-item-arrow" />
-                          </div>
-                          <div className="quick-item-bottom">
-                            <span className="quick-item-note">{item.note}</span>
-                            <LineStrip
-                              lines={[...item.from.lines, ...item.to.lines]}
-                              mode="dot"
-                            />
-                          </div>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="sheet-footnote">
-                  Estimated fixed durations from bundled GTFS data. Excludes initial train wait
-                  and walking to or from the station.
-                </div>
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          )}
 
-        {/* Right full-bleed interactive transit map */}
-        <section
-          className={`map-pane ${mobileTab === 'itinerary' ? 'map-pane--hidden-mobile' : ''}`}
-          aria-label="Delhi Metro network map"
-        >
-          <MetroMap
-            journey={activeJourney}
-            from={from}
-            to={to}
-            highlightedStationId={highlightedStationId}
-            focusStationTrigger={focusStationTrigger}
-            onPickOrigin={handleMapPickOrigin}
-            onPickDestination={handleMapPickDestination}
-          />
-        </section>
-      </main>
+          {!loading && journeys && hasResults && activeJourney && (
+            <div className="results">
+              <div className="results-toolbar">
+                <span className="results-eyebrow">Route comparison</span>
+                <button
+                  type="button"
+                  className={`copy-btn ${copyStatus === 'copied' ? 'copy-btn--ok' : ''}`}
+                  onClick={copyLink}
+                >
+                  {copyStatus === 'copied' ? (
+                    <>
+                      <CheckIcon size={13} />
+                      <span>Link copied</span>
+                    </>
+                  ) : copyStatus === 'error' ? (
+                    <span>Copy failed</span>
+                  ) : (
+                    <>
+                      <CopyIcon size={13} />
+                      <span>Share link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <RouteComparisonCards
+                fastest={journeys.fastest}
+                fewest={journeys.fewest_transfers}
+                isSame={isSame}
+                selectedOption={selectedOption}
+                onSelect={setSelectedOption}
+              />
+
+              <div className="itinerary-section">
+                <div className="itinerary-header">
+                  <h2 className="itinerary-title">Itinerary</h2>
+                  <span className="itinerary-sub">Tap stop to locate on map</span>
+                </div>
+                <ItineraryTimeline
+                  journey={activeJourney}
+                  journeyKey={activeJourneyKey}
+                  onHoverStation={setHighlightedStationId}
+                  onFocusStation={handleFocusStationFromItinerary}
+                />
+              </div>
+            </div>
+          )}
+
+          {!loading && !error && !journeys && (
+            <div className="empty-state">
+              <h1 className="empty-heading">Compare fastest &amp; fewest-transfer routes</h1>
+              <p className="empty-copy">
+                Search any two stations across the Delhi Metro network, or click stations
+                directly on the map.
+              </p>
+
+              <div className="quick-section">
+                <div className="quick-heading">Sample journeys</div>
+                <ul className="quick-list">
+                  {QUICK_ROUTES.map((item) => (
+                    <li key={`${item.from.id}-${item.to.id}`}>
+                      <button
+                        type="button"
+                        className="quick-item"
+                        onClick={() => runQuickRoute(item.from, item.to)}
+                      >
+                        <div className="quick-item-top">
+                          <span className="quick-item-label">{item.label}</span>
+                          <ArrowRightIcon size={13} className="quick-item-arrow" />
+                        </div>
+                        <div className="quick-item-bottom">
+                          <span className="quick-item-note">{item.note}</span>
+                          <LineStrip
+                            lines={[...item.from.lines, ...item.to.lines]}
+                            mode="dot"
+                          />
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="sheet-footnote">
+                Estimated fixed durations from bundled GTFS data. Excludes initial train wait
+                and walking to or from the station.
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
     </div>
   )
 }

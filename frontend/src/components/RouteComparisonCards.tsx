@@ -2,6 +2,7 @@ import {
   buildComparisonInsight,
   formatDuration,
   getLineMeta,
+  getLineVarName,
   getUniqueStationCount,
 } from '../lib/lines'
 import { getDirectDistanceKm, getJourneyDistanceKm } from '../lib/network'
@@ -28,13 +29,14 @@ function LineProportionBar({ journey }: { journey: Journey }) {
       {segments.map((leg, index) => {
         const count = leg.stops.length - 1
         const meta = getLineMeta(leg.line)
+        const token = getLineVarName(leg.line)
         return (
           <span
             key={`${leg.line}-${index}`}
             className="route-proportion-seg"
             style={{
               flexGrow: count,
-              backgroundColor: meta.color,
+              backgroundColor: `var(--line-${token})`,
             }}
             title={`${meta.label} (${count} stops)`}
           />

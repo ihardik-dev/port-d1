@@ -1,4 +1,4 @@
-import { getLineMeta, sortLineKeys } from '../lib/lines'
+import { getLineBadgeColors, getLineMeta, getLineVarName, sortLineKeys } from '../lib/lines'
 
 type LineBadgeProps = {
   line: string
@@ -7,12 +7,13 @@ type LineBadgeProps = {
 
 export function LineBadge({ line, variant = 'plate' }: LineBadgeProps) {
   const meta = getLineMeta(line)
+  const token = getLineVarName(line)
 
   if (variant === 'dot') {
     return (
       <span
         className="line-dot"
-        style={{ backgroundColor: meta.color }}
+        style={{ backgroundColor: `var(--line-${token})` }}
         title={meta.label}
         aria-label={meta.label}
       />
@@ -23,7 +24,7 @@ export function LineBadge({ line, variant = 'plate' }: LineBadgeProps) {
     return (
       <span
         className="line-chip-code"
-        style={{ backgroundColor: meta.color, color: meta.textColor }}
+        style={getLineBadgeColors(line)}
         title={meta.label}
       >
         {meta.code}
@@ -32,10 +33,7 @@ export function LineBadge({ line, variant = 'plate' }: LineBadgeProps) {
   }
 
   return (
-    <span
-      className="line-plate"
-      style={{ backgroundColor: meta.color, color: meta.textColor }}
-    >
+    <span className="line-plate" style={getLineBadgeColors(line)}>
       <span className="line-plate-code">{meta.code}</span>
       <span className="line-plate-name">{meta.shortLabel}</span>
     </span>
