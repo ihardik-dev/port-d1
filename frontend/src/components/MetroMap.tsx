@@ -16,7 +16,6 @@ import {
   MinusIcon,
   PlusIcon,
   ResetIcon,
-  SatelliteIcon,
   TargetIcon,
 } from './Icons'
 import { LineStrip } from './LineBadge'
@@ -1445,12 +1444,9 @@ export default function MetroMap({
         <button
           type="button"
           className="map-mode-btn"
-          title="Switch to satellite map"
-          aria-label="Satellite map"
           onClick={onSwitchToSatellite}
         >
-          <SatelliteIcon size={14} />
-          <span className="map-ctrl-text">Satellite</span>
+          Satellite view
         </button>
         <div className="map-controls" aria-label="Map controls">
           <button
@@ -1507,7 +1503,7 @@ export default function MetroMap({
       </div>
 
       <div className="map-attribution">
-        <span>Schematic from bundled GTFS</span>
+        <span>Station data: GTFS</span>
       </div>
     </div>
   )

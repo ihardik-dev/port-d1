@@ -1593,6 +1593,14 @@ input:focus-visible,
   height: 32px;
 }
 
+@media (min-width: 901px) {
+  .map-mode-btn {
+    position: fixed;
+    left: calc(var(--card-w) + 21px);
+    bottom: 21px;
+  }
+}
+
 .map-ctrl-btn + .map-ctrl-btn {
   border-left: 1px solid var(--border-hairline);
 }
@@ -1603,7 +1611,7 @@ input:focus-visible,
   background: var(--bg-hover);
 }
 
-.map-ctrl-text,
+.map-mode-btn,
 .map-ctrl-lines {
   font-size: 12px;
   font-weight: 600;
@@ -1735,7 +1743,7 @@ input:focus-visible,
 .map-attribution {
   position: fixed;
   left: calc(var(--card-w) + 21px);
-  bottom: 22px;
+  bottom: 57px;
   z-index: 750;
   display: inline-flex;
   align-items: center;
@@ -1794,10 +1802,6 @@ input:focus-visible,
   .map-controls {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .map-ctrl-text {
-    display: none;
   }
 
   .map-ctrl-lines {

@@ -226,32 +226,6 @@ export function MoonIcon({ size = 14, className }: IconProps) {
   )
 }
 
-export function SatelliteIcon({ size = 14, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <rect x="6" y="6" width="4" height="4" stroke="currentColor" strokeWidth="1.4" />
-      <path
-        d="M2 5l3 3-2 2-3-3 2-2zM14 5l-3 3 2 2 3-3-2-2z"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinejoin="miter"
-      />
-      <path d="M8 11.5v2M5.5 13.5h5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="square" />
-    </svg>
-  )
-}
-
-export function SchematicIcon({ size = 14, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <path d="M2.5 11.5L6.5 7.5H10L13.5 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
-      <circle cx="2.5" cy="11.5" r="1.4" fill="currentColor" />
-      <circle cx="6.5" cy="7.5" r="1.4" fill="currentColor" />
-      <circle cx="13.5" cy="4" r="1.4" fill="currentColor" />
-    </svg>
-  )
-}
-
 export function PinIcon({ size = 14, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">

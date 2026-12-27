@@ -10,7 +10,6 @@ import {
   MinusIcon,
   PlusIcon,
   ResetIcon,
-  SchematicIcon,
   TargetIcon,
 } from './Icons'
 import { LineStrip } from './LineBadge'
@@ -623,12 +622,9 @@ export default function SatelliteMap({
         <button
           type="button"
           className="map-mode-btn"
-          title="Switch to schematic map"
-          aria-label="Schematic map"
           onClick={onSwitchToSchematic}
         >
-          <SchematicIcon size={14} />
-          <span className="map-ctrl-text">Schematic</span>
+          Metro map
         </button>
         <div className="map-controls" aria-label="Map controls">
           <button
@@ -687,15 +683,7 @@ export default function SatelliteMap({
 
       {/* Attribution strip */}
       <div className="map-attribution">
-        <span>Imagery: Esri, Maxar</span>
-        <span aria-hidden="true">·</span>
-        <span>Locked to DMRC 262 stations</span>
-        {zoomLevel < 13 && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>Zoom in for all 262 names</span>
-          </>
-        )}
+        <span>Imagery: Esri and Maxar</span>
       </div>
     </div>
   )
