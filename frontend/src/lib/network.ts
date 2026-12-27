@@ -91,3 +91,22 @@ export function getYamunaPath(points: [number, number][]): string {
   d += ` L ${last[0]} ${last[1]}`
   return d
 }
+
+export type NearestStationResult = {
+  station: NetworkStation
+  distanceKm: number
+}
+
+export function findNearestStations(
+  lat: number,
+  lon: number,
+  limit = 3,
+): NearestStationResult[] {
+  return METRO_NETWORK.stations
+    .map((station) => ({
+      station,
+      distanceKm: haversineKm(lat, lon, station.lat, station.lon),
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, limit)
+}

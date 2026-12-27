@@ -251,3 +251,17 @@ export function SchematicIcon({ size = 14, className }: IconProps) {
     </svg>
   )
 }
+
+export function PinIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M8 14s4.5-4.2 4.5-7.6A4.5 4.5 0 0 0 3.5 6.4C3.5 9.8 8 14 8 14z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="miter"
+      />
+      <circle cx="8" cy="6.4" r="1.5" fill="currentColor" />
+    </svg>
+  )
+}

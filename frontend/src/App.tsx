@@ -5,12 +5,14 @@ import {
   ArrowRightIcon,
   CheckIcon,
   MoonIcon,
+  PinIcon,
   SunIcon,
   SwapIcon,
 } from './components/Icons'
 import ItineraryTimeline from './components/ItineraryTimeline'
 import { LineStrip } from './components/LineBadge'
 import MetroMap from './components/MetroMap'
+import NearestMetroPanel from './components/NearestMetroPanel'
 import RouteComparisonCards from './components/RouteComparisonCards'
 import StationPicker from './components/StationPicker'
 
@@ -116,6 +118,7 @@ export default function App() {
   const [dragOffsetY, setDragOffsetY] = useState(0)
   const [isSheetDragging, setIsSheetDragging] = useState(false)
   const [highlightedStationId, setHighlightedStationId] = useState<string | null>(null)
+  const [nearestOpen, setNearestOpen] = useState(false)
   const [focusStationTrigger, setFocusStationTrigger] = useState<{
     id: string
     nonce: number
@@ -664,6 +667,58 @@ export default function App() {
               <div className="sheet-footnote">
                 Travel times are approximate and exclude the initial train wait.
               </div>
+
+              {!nearestOpen ? (
+                <button
+                  type="button"
+                  className="nearest-trigger-btn"
+                  onClick={() => {
+                    setNearestOpen(true)
+                    if (window.innerWidth <= 900) {
+                      setSheetSnap('full')
+                    }
+                  }}
+                >
+                  <span className="nearest-trigger-left">
+                    <PinIcon size={13} />
+                    <span>Find closest metro</span>
+                  </span>
+                  <ArrowRightIcon size={13} />
+                </button>
+              ) : (
+                <NearestMetroPanel
+                  onClose={() => setNearestOpen(false)}
+                  onHoverStation={setHighlightedStationId}
+                  onFocusStation={(id) =>
+                    setFocusStationTrigger((prev) => ({
+                      id,
+                      nonce: (prev?.nonce ?? 0) + 1,
+                    }))
+                  }
+                  onPickFrom={(station) => {
+                    setFrom(station)
+                    clearJourneys()
+                    setPickerReset((prev) => prev + 1)
+                    setHighlightedStationId(null)
+                    setNearestOpen(false)
+                    setFocusStationTrigger((prev) => ({
+                      id: station.id,
+                      nonce: (prev?.nonce ?? 0) + 1,
+                    }))
+                  }}
+                  onPickTo={(station) => {
+                    setTo(station)
+                    clearJourneys()
+                    setPickerReset((prev) => prev + 1)
+                    setHighlightedStationId(null)
+                    setNearestOpen(false)
+                    setFocusStationTrigger((prev) => ({
+                      id: station.id,
+                      nonce: (prev?.nonce ?? 0) + 1,
+                    }))
+                  }}
+                />
+              )}
             </div>
           )}
         </div>
