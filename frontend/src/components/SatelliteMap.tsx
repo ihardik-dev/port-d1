@@ -44,10 +44,12 @@ function computeDmrcBounds() {
   const isDesktop = typeof window !== 'undefined' && window.innerWidth > 900
   // Slight extra west pad on desktop so western lines can always be pulled clear of floating card
   const westPad = isDesktop ? lonPad * 3.2 : lonPad
+  // Allow the camera to move south far enough to frame a route above the mobile sheet.
+  const southPad = isDesktop ? latPad : latPad * 3
   return {
     strict: L.latLngBounds([minLat - latPad, minLon - lonPad], [maxLat + latPad, maxLon + lonPad]),
     panBounds: L.latLngBounds(
-      [minLat - latPad, minLon - westPad],
+      [minLat - southPad, minLon - westPad],
       [maxLat + latPad, maxLon + lonPad],
     ),
   }
@@ -65,6 +67,26 @@ function getFitPadding(): { paddingTopLeft: L.PointExpression; paddingBottomRigh
     paddingTopLeft: [24, 68],
     paddingBottomRight: [56, Math.round(window.innerHeight * 0.56)],
   }
+}
+
+function fitRoute(map: L.Map, stationIds: string[]): boolean {
+  const routeBounds = L.latLngBounds([])
+  for (const id of stationIds) {
+    const station = STATION_BY_ID.get(id)
+    if (station) routeBounds.extend([station.lat, station.lon])
+  }
+  if (!routeBounds.isValid()) return false
+
+  const { paddingTopLeft, paddingBottomRight } = getFitPadding()
+  const bottomPadding = L.point(paddingBottomRight).y + 24
+  // Station names extend to the right of their markers.
+  map.fitBounds(routeBounds, {
+    paddingTopLeft,
+    paddingBottomRight: [160, bottomPadding],
+    maxZoom: 14,
+    animate: false,
+  })
+  return true
 }
 
 type SatelliteMapProps = {
@@ -395,14 +417,7 @@ export default function SatelliteMap({
       }
     }
 
-    // Fit camera cleanly to the active route
-    const routeLatLngs = journey.station_ids
-      .map((id) => STATION_BY_ID.get(id))
-      .filter((s): s is NetworkStation => Boolean(s))
-      .map((s) => [s.lat, s.lon] as [number, number])
-    if (routeLatLngs.length > 0) {
-      map.fitBounds(L.latLngBounds(routeLatLngs), { ...getFitPadding(), maxZoom: 15 })
-    }
+    fitRoute(map, journey.station_ids)
 
     // Smooth animated metro car pulse along real lat/lon path (respects reduced motion)
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -474,16 +489,7 @@ export default function SatelliteMap({
   function fitActiveOrBounds() {
     const map = mapRef.current
     if (!map) return
-    if (journey && journey.station_ids.length > 0) {
-      const pts = journey.station_ids
-        .map((id) => STATION_BY_ID.get(id))
-        .filter((s): s is NetworkStation => Boolean(s))
-        .map((s) => [s.lat, s.lon] as [number, number])
-      if (pts.length > 0) {
-        map.fitBounds(L.latLngBounds(pts), { ...getFitPadding(), maxZoom: 15 })
-        return
-      }
-    }
+    if (journey && fitRoute(map, journey.station_ids)) return
     map.fitBounds(bounds.strict, getFitPadding())
   }
 
