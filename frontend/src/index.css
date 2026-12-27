@@ -1594,14 +1594,6 @@ input:focus-visible,
   height: 32px;
 }
 
-@media (min-width: 901px) {
-  .map-mode-btn {
-    position: fixed;
-    left: calc(var(--card-w) + 21px);
-    bottom: 21px;
-  }
-}
-
 .map-ctrl-btn + .map-ctrl-btn {
   border-left: 1px solid var(--border-hairline);
 }
@@ -1744,7 +1736,7 @@ input:focus-visible,
 .map-attribution {
   position: fixed;
   left: calc(var(--card-w) + 21px);
-  bottom: 57px;
+  bottom: 22px;
   z-index: 750;
   display: inline-flex;
   align-items: center;
