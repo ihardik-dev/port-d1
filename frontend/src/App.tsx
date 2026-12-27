@@ -374,8 +374,7 @@ export default function App() {
     <div className={`app-viewport${mobileMapOpen ? ' app-viewport--map-open' : ''}`}>
       <header className="app-header">
         <h1 className="app-title">
-          <span className="app-brand">Delhi Metro</span>
-          <span className="app-subtitle">Route Planner</span>
+          <a className="app-brand" href={import.meta.env.BASE_URL}>Delhi Metro</a>
         </h1>
         <div className="utility-bar" aria-label="Application controls">
           {mobileMapOpen && (
