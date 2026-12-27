@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   AlertIcon,
@@ -15,6 +15,8 @@ import { LineStrip } from './components/LineBadge'
 import MetroMap from './components/MetroMap'
 import RouteComparisonCards from './components/RouteComparisonCards'
 import StationPicker from './components/StationPicker'
+
+const SatelliteMap = lazy(() => import('./components/SatelliteMap'))
 import { sameJourney } from './lib/lines'
 import type { ThemeMode } from './lib/lines'
 import { METRO_NETWORK, STATION_BY_ID } from './lib/network'
@@ -93,6 +95,7 @@ async function fetchJourneys(
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme)
+  const [mapMode, setMapMode] = useState<'schematic' | 'satellite'>('schematic')
   const [from, setFrom] = useState<Station | null>(() => {
     const originId = new URLSearchParams(window.location.search).get('from')
     if (!originId) return null
@@ -397,15 +400,38 @@ export default function App() {
     <div className="app-viewport">
       {/* Full-bleed edge-to-edge interactive map canvas */}
       <main className="map-layer" aria-label="Delhi Metro network map">
-        <MetroMap
-          journey={activeJourney}
-          from={from}
-          to={to}
-          highlightedStationId={highlightedStationId}
-          focusStationTrigger={focusStationTrigger}
-          onPickOrigin={handleMapPickOrigin}
-          onPickDestination={handleMapPickDestination}
-        />
+        {mapMode === 'satellite' ? (
+          <Suspense
+            fallback={
+              <div className="sat-chunk-fallback" aria-live="polite">
+                Loading Satellite map…
+              </div>
+            }
+          >
+            <SatelliteMap
+              theme={theme}
+              journey={activeJourney}
+              from={from}
+              to={to}
+              highlightedStationId={highlightedStationId}
+              focusStationTrigger={focusStationTrigger}
+              onPickOrigin={handleMapPickOrigin}
+              onPickDestination={handleMapPickDestination}
+              onSwitchToSchematic={() => setMapMode('schematic')}
+            />
+          </Suspense>
+        ) : (
+          <MetroMap
+            journey={activeJourney}
+            from={from}
+            to={to}
+            highlightedStationId={highlightedStationId}
+            focusStationTrigger={focusStationTrigger}
+            onPickOrigin={handleMapPickOrigin}
+            onPickDestination={handleMapPickDestination}
+            onSwitchToSatellite={() => setMapMode('satellite')}
+          />
+        )}
       </main>
 
       {/* Floating top-right utility strip (desktop & mobile) */}

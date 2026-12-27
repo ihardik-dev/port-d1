@@ -32,7 +32,7 @@ export const PARALLEL_EDGE_OFFSETS: Map<string, number> = (() => {
   }
 
   const offsets = new Map<string, number>()
-  const spacing = 3.2
+  const spacing = 4.6
   for (const edges of byPair.values()) {
     if (edges.length <= 1) continue
     edges.forEach((edge, idx) => {

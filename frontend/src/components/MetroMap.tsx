@@ -17,6 +17,7 @@ import {
   MinusIcon,
   PlusIcon,
   ResetIcon,
+  SatelliteIcon,
   TargetIcon,
 } from './Icons'
 import { LineStrip } from './LineBadge'
@@ -31,25 +32,149 @@ const ATLAS_LABELS: ReadonlyArray<{
   dx: number
   dy: number
   anchor: 'start' | 'end' | 'middle'
+  badgeLine?: string
 }> = [
-  { id: '36', label: 'Samaypur Badli', dx: 8, dy: -7, anchor: 'start' },
-  { id: '21', label: 'Rithala', dx: -8, dy: -7, anchor: 'end' },
-  { id: '8', label: 'Kashmere Gate', dx: -9, dy: -8, anchor: 'end' },
-  { id: '49', label: 'New Delhi', dx: -9, dy: -5, anchor: 'end' },
-  { id: '50', label: 'Rajiv Chowk', dx: 11, dy: -2, anchor: 'start' },
-  { id: '59', label: 'Hauz Khas', dx: -9, dy: 4, anchor: 'end' },
-  { id: '71', label: 'HUDA City Centre', dx: -8, dy: 13, anchor: 'end' },
-  { id: '121', label: 'Dwarka Sec-21', dx: -8, dy: 13, anchor: 'end' },
-  { id: '81', label: 'Botanical Garden', dx: -10, dy: -8, anchor: 'end' },
-  { id: '72', label: 'Vaishali', dx: 8, dy: -4, anchor: 'start' },
-  { id: '238', label: 'Noida Elec. City', dx: 0, dy: -10, anchor: 'middle' },
-  { id: '218', label: 'Shiv Vihar', dx: 8, dy: 3, anchor: 'start' },
-  { id: '220', label: 'Raja Nahar Singh', dx: -9, dy: 4, anchor: 'end' },
-  { id: '202', label: 'Brig. Hoshiyar Singh', dx: 0, dy: -10, anchor: 'middle' },
-  { id: '520', label: 'Depot Station', dx: 0, dy: -10, anchor: 'middle' },
-  { id: '225', label: 'Shaheed Sthal', dx: 8, dy: 3, anchor: 'start' },
-  { id: '241', label: 'Dhansa Bus Stand', dx: 0, dy: -10, anchor: 'middle' },
+  { id: '36', label: 'Samaypur Badli', dx: 9, dy: -8, anchor: 'start', badgeLine: 'YELLOW' },
+  { id: '21', label: 'Rithala', dx: -9, dy: -8, anchor: 'end', badgeLine: 'RED' },
+  { id: '8', label: 'Kashmere Gate', dx: -10, dy: -9, anchor: 'end' },
+  { id: '49', label: 'New Delhi', dx: -10, dy: -6, anchor: 'end' },
+  { id: '50', label: 'Rajiv Chowk', dx: 12, dy: -2, anchor: 'start' },
+  { id: '59', label: 'Hauz Khas', dx: -10, dy: 4, anchor: 'end' },
+  { id: '71', label: 'HUDA City Centre', dx: -9, dy: 14, anchor: 'end', badgeLine: 'YELLOW' },
+  { id: '121', label: 'Dwarka Sec-21', dx: -9, dy: 14, anchor: 'end', badgeLine: 'BLUE' },
+  { id: '81', label: 'Botanical Garden', dx: -11, dy: -9, anchor: 'end' },
+  { id: '72', label: 'Vaishali', dx: 9, dy: -5, anchor: 'start', badgeLine: 'BLUE' },
+  { id: '238', label: 'Noida Elec. City', dx: 0, dy: -12, anchor: 'middle', badgeLine: 'BLUE' },
+  { id: '218', label: 'Shiv Vihar', dx: 9, dy: 3, anchor: 'start', badgeLine: 'PINK' },
+  { id: '220', label: 'Raja Nahar Singh', dx: -10, dy: 4, anchor: 'end', badgeLine: 'VIOLET' },
+  { id: '202', label: 'Brig. Hoshiyar Singh', dx: 6, dy: -12, anchor: 'start', badgeLine: 'GREEN' },
+  { id: '520', label: 'Depot Station', dx: 0, dy: -12, anchor: 'middle', badgeLine: 'AQUA' },
+  { id: '225', label: 'Shaheed Sthal', dx: 9, dy: 3, anchor: 'start', badgeLine: 'RED' },
+  { id: '241', label: 'Dhansa Bus Stand', dx: 0, dy: -12, anchor: 'middle', badgeLine: 'GRAY' },
+  { id: '172', label: 'Sector 55-56', dx: 10, dy: 4, anchor: 'start', badgeLine: 'RAPID' },
 ]
+
+const ATLAS_LABEL_IDS = new Set(ATLAS_LABELS.map((item) => item.id))
+
+const NCR_DISTRICTS: ReadonlyArray<{ label: string; x: number; y: number; size: number }> = [
+  { label: 'ROHINI', x: 280, y: 74, size: 12 },
+  { label: 'NORTH DELHI', x: 454, y: 76, size: 10.5 },
+  { label: 'BAHADURGARH', x: 98, y: 158, size: 9.5 },
+  { label: 'SHAHDARA', x: 642, y: 118, size: 10 },
+  { label: 'GHAZIABAD', x: 760, y: 132, size: 11 },
+  { label: 'WEST DELHI', x: 248, y: 196, size: 11 },
+  { label: 'EAST DELHI', x: 660, y: 186, size: 10 },
+  { label: 'CENTRAL DELHI', x: 422, y: 264, size: 10.5 },
+  { label: 'DWARKA', x: 158, y: 332, size: 11.5 },
+  { label: 'NOIDA', x: 774, y: 306, size: 13 },
+  { label: 'SOUTH DELHI', x: 468, y: 456, size: 11.5 },
+  { label: 'GURUGRAM', x: 264, y: 558, size: 13 },
+  { label: 'GREATER NOIDA', x: 874, y: 556, size: 11 },
+  { label: 'FARIDABAD', x: 684, y: 590, size: 12 },
+]
+
+type PlacedZoomLabel = {
+  station: NetworkStation
+  rx: number
+  ry: number
+  w: number
+  h: number
+  tx: number
+  ty: number
+  fs: number
+  anchor: 'start' | 'end' | 'middle'
+}
+
+/**
+ * Collision-free label solver for zoomed-in stations.
+ * Places interchange labels first, then regular stations in viewport,
+ * skipping labels that would collide until the user zooms in further.
+ */
+function resolveZoomLabels(
+  stations: NetworkStation[],
+  existingRects: Array<{ x: number; y: number; w: number; h: number }>,
+  viewBox: ViewBox,
+  markerScale: number,
+  labelFontSize: number,
+  showAll: boolean,
+): PlacedZoomLabel[] {
+  const pad = 28 * markerScale
+  const minX = viewBox.x - pad
+  const maxX = viewBox.x + viewBox.w + pad
+  const minY = viewBox.y - pad
+  const maxY = viewBox.y + viewBox.h + pad
+
+  const occupied = existingRects.map((r) => ({ ...r }))
+  const placed: PlacedZoomLabel[] = []
+
+  // Prioritize interchanges over regular stations
+  const candidates = stations
+    .filter((s) => {
+      if (ATLAS_LABEL_IDS.has(s.id)) return false
+      if (!showAll && !s.interchange) return false
+      return s.x >= minX && s.x <= maxX && s.y >= minY && s.y <= maxY
+    })
+    .sort((a, b) => Number(b.interchange) - Number(a.interchange))
+
+  const gap = 7.5 * markerScale
+
+  for (const s of candidates) {
+    const fs = labelFontSize * (s.interchange ? 0.84 : 0.72)
+    const w = s.name.length * fs * 0.54 + 4 * markerScale
+    const h = fs + 2.8 * markerScale
+
+    const slots: Array<{ rx: number; ry: number; tx: number; ty: number; anchor: 'start' | 'end' | 'middle' }> = [
+      // right
+      { rx: s.x + gap - 2 * markerScale, ry: s.y - h / 2, tx: s.x + gap, ty: s.y + fs * 0.34, anchor: 'start' },
+      // left
+      { rx: s.x - gap - w + 2 * markerScale, ry: s.y - h / 2, tx: s.x - gap, ty: s.y + fs * 0.34, anchor: 'end' },
+      // above
+      { rx: s.x - w / 2, ry: s.y - gap - h, tx: s.x, ty: s.y - gap - 2.2 * markerScale, anchor: 'middle' },
+      // below
+      { rx: s.x - w / 2, ry: s.y + gap, tx: s.x, ty: s.y + gap + fs * 0.92, anchor: 'middle' },
+      // top-right
+      { rx: s.x + gap * 0.7 - 2 * markerScale, ry: s.y - gap * 0.6 - h, tx: s.x + gap * 0.7, ty: s.y - gap * 0.6 - 2 * markerScale, anchor: 'start' },
+      // bottom-left
+      { rx: s.x - gap * 0.7 - w + 2 * markerScale, ry: s.y + gap * 0.6, tx: s.x - gap * 0.7, ty: s.y + gap * 0.6 + fs * 0.92, anchor: 'end' },
+      // top-left
+      { rx: s.x - gap * 0.7 - w + 2 * markerScale, ry: s.y - gap * 0.6 - h, tx: s.x - gap * 0.7, ty: s.y - gap * 0.6 - 2 * markerScale, anchor: 'end' },
+      // bottom-right
+      { rx: s.x + gap * 0.7 - 2 * markerScale, ry: s.y + gap * 0.6, tx: s.x + gap * 0.7, ty: s.y + gap * 0.6 + fs * 0.92, anchor: 'start' },
+    ]
+
+    let chosen: (typeof slots)[number] | null = null
+    for (const slot of slots) {
+      let hits = false
+      for (const other of occupied) {
+        if (rectOverlapArea(slot.rx, slot.ry, w, h, other.x, other.y, other.w, other.h, 1.5 * markerScale) > 0) {
+          hits = true
+          break
+        }
+      }
+      if (!hits) {
+        chosen = slot
+        break
+      }
+    }
+
+    if (chosen) {
+      occupied.push({ x: chosen.rx, y: chosen.ry, w, h })
+      placed.push({
+        station: s,
+        rx: chosen.rx,
+        ry: chosen.ry,
+        w,
+        h,
+        tx: chosen.tx,
+        ty: chosen.ty,
+        fs,
+        anchor: chosen.anchor,
+      })
+    }
+  }
+
+  return placed
+}
 
 type PlacedPlaque = {
   station: NetworkStation
@@ -208,9 +333,9 @@ function offsetSegment(
 /** Shifts default full-network view slightly right on desktop so the entire network clears the floating planner card. */
 function getFullViewForViewport(): ViewBox {
   if (typeof window !== 'undefined' && window.innerWidth > 900) {
-    const w = VIEW_WIDTH * 1.34
+    const w = VIEW_WIDTH * 1.38
     const h = w * (VIEW_HEIGHT / VIEW_WIDTH)
-    return { x: -335, y: -115, w, h }
+    return { x: -365, y: -120, w, h }
   }
   return { x: 0, y: 120, w: VIEW_WIDTH, h: VIEW_HEIGHT }
 }
@@ -300,6 +425,7 @@ type MetroMapProps = {
   focusStationTrigger: { id: string; nonce: number } | null
   onPickOrigin: (station: Station) => void
   onPickDestination: (station: Station) => void
+  onSwitchToSatellite: () => void
 }
 
 export default function MetroMap({
@@ -310,6 +436,7 @@ export default function MetroMap({
   focusStationTrigger,
   onPickOrigin,
   onPickDestination,
+  onSwitchToSatellite,
 }: MetroMapProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const animRef = useRef<number | null>(null)
@@ -328,7 +455,10 @@ export default function MetroMap({
   const [hoveredStationId, setHoveredStationId] = useState<string | null>(null)
   const [selectedPopupId, setSelectedPopupId] = useState<string | null>(null)
   const [legendOpen, setLegendOpen] = useState(false)
-  const [activeLegendLine, setActiveLegendLine] = useState<string | null>(null)
+  const [lockedLegendLine, setLockedLegendLine] = useState<string | null>(null)
+  const [hoveredLegendLine, setHoveredLegendLine] = useState<string | null>(null)
+  const [showAllLines, setShowAllLines] = useState(false)
+  const activeLegendLine = hoveredLegendLine ?? lockedLegendLine
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -581,7 +711,7 @@ export default function MetroMap({
   }, [journey, from, to])
 
   const zoomRatio = VIEW_WIDTH / viewBox.w
-  const hasDimming = Boolean(journey) || Boolean(activeLegendLine)
+  const hasDimming = Boolean(activeLegendLine) || (Boolean(journey) && !showAllLines)
   const effectiveHoverId = highlightedStationId ?? hoveredStationId
   const hoveredStation = effectiveHoverId ? STATION_BY_ID.get(effectiveHoverId) ?? null : null
   const hoveredHasPlaque = Boolean(
@@ -694,10 +824,48 @@ export default function MetroMap({
     }
   }
 
-  const labelFontSize = Math.max(6.4, Math.min(10.5, 10.2 / Math.pow(zoomRatio, 0.72)))
-  const baseLineWidth = Math.max(2, Math.min(4.2, 3.1 / Math.pow(zoomRatio, 0.4)))
-  const activeLineWidth = Math.max(3.2, Math.min(6.4, 5.2 / Math.pow(zoomRatio, 0.35)))
+  const labelFontSize = Math.max(6.2, Math.min(10.6, 10.2 / Math.pow(zoomRatio, 0.72)))
+  const baseLineWidth = Math.max(2.4, Math.min(5.2, 4.3 / Math.pow(zoomRatio, 0.42)))
+  const activeLineWidth = Math.max(3.6, Math.min(7.2, 6.0 / Math.pow(zoomRatio, 0.35)))
   const markerScale = Math.min(1.08, 1 / Math.pow(zoomRatio, 0.65))
+  const showInterchangeLabels = !journey && zoomRatio >= 1.45
+  const showAllStationLabels = !journey && zoomRatio >= 1.9
+  const showTitleStamp = !journey && zoomRatio < 1.35
+
+  const placedZoomLabels = useMemo(() => {
+    if (!showInterchangeLabels && !showAllStationLabels) return []
+    const atlasRects = ATLAS_LABELS.map((item) => {
+      const s = STATION_BY_ID.get(item.id)
+      if (!s) return null
+      const fs = labelFontSize * 0.9
+      const textW = item.label.length * fs * 0.56
+      const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
+      const badgeW = badgeMeta
+        ? Math.max(fs * 1.45, badgeMeta.code.length * fs * 0.7 + 4.5 * markerScale)
+        : 0
+      const totalW = textW + badgeW + (badgeMeta ? 3.5 * markerScale : 0) + 6 * markerScale
+      const h = fs + 4.5 * markerScale
+      const tx = s.x + item.dx * markerScale
+      const ty = s.y + item.dy * markerScale
+      const rx =
+        item.anchor === 'start'
+          ? tx - 3 * markerScale
+          : item.anchor === 'end'
+            ? tx - totalW + 3 * markerScale
+            : tx - totalW / 2
+      const ry = ty - fs * 0.88 - 1.75 * markerScale
+      return { x: rx, y: ry, w: totalW, h }
+    }).filter((r): r is { x: number; y: number; w: number; h: number } => Boolean(r))
+
+    return resolveZoomLabels(
+      METRO_NETWORK.stations,
+      atlasRects,
+      viewBox,
+      markerScale,
+      labelFontSize,
+      showAllStationLabels,
+    )
+  }, [showInterchangeLabels, showAllStationLabels, viewBox, markerScale, labelFontSize])
 
   const placedPlaques = useMemo(() => {
     if (!journey || routeInfo.labelStations.length === 0) return []
@@ -745,7 +913,7 @@ export default function MetroMap({
               d={yamunaPath}
               fill="none"
               stroke="var(--river-fill)"
-              strokeWidth={18}
+              strokeWidth={28}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -753,7 +921,7 @@ export default function MetroMap({
               d={yamunaPath}
               fill="none"
               stroke="var(--river-line)"
-              strokeWidth={1}
+              strokeWidth={1.1}
               strokeDasharray="4 6"
             />
             <text
@@ -762,8 +930,46 @@ export default function MetroMap({
               transform="rotate(63 688 506)"
               className="map-river-label"
             >
-              YAMUNA
+              YAMUNA RIVER
             </text>
+          </g>
+        )}
+
+        {/* Diagrammatic NCR zone/district watermarks (İzmir transit map style) */}
+        <g className="map-districts" aria-hidden="true">
+          {NCR_DISTRICTS.map((d) => (
+            <text
+              key={d.label}
+              x={d.x}
+              y={d.y}
+              fontSize={d.size}
+              className="map-district-label"
+            >
+              {d.label}
+            </text>
+          ))}
+        </g>
+
+        {/* Poster-style diagram title stamp in open upper-right area (full view, no route) */}
+        {showTitleStamp && (
+          <g className="map-title-stamp" aria-hidden="true">
+            <text x={952} y={54} fontSize={26} className="map-diagram-title">
+              DELHI METRO
+            </text>
+            <text x={952} y={71} fontSize={10.5} className="map-diagram-subtitle">
+              TRANSIT DIAGRAM · 262 STNS
+            </text>
+            {LINE_ORDER.map((lineKey, idx) => (
+              <rect
+                key={lineKey}
+                x={952 - (LINE_ORDER.length - idx) * 18 + 3}
+                y={80}
+                width={14}
+                height={5}
+                rx={1}
+                fill={`var(--line-${getLineVarName(lineKey)})`}
+              />
+            ))}
           </g>
         )}
 
@@ -897,10 +1103,10 @@ export default function MetroMap({
             const dimmed = hasDimming && !isOnRoute && !isOrigin && !isDest && !isLegendMember
 
             const primaryColor = `var(--line-${getLineVarName(station.lines[0] ?? 'GRAY')})`
-            let radius = station.interchange ? 4 * markerScale : 2.35 * markerScale
-            let fill = station.interchange ? 'var(--bg-surface)' : primaryColor
-            let stroke = station.interchange ? 'var(--ink-primary)' : 'var(--bg-canvas)'
-            let strokeW = station.interchange ? 1.55 * markerScale : 0.8 * markerScale
+            let radius = station.interchange ? 4.4 * markerScale : 2.35 * markerScale
+            let fill = 'var(--bg-surface)'
+            let stroke = station.interchange ? 'var(--ink-primary)' : primaryColor
+            let strokeW = station.interchange ? 2.0 * markerScale : 1.35 * markerScale
 
             if (dimmed) {
               fill = station.interchange ? 'var(--bg-canvas)' : 'var(--map-dim-edge)'
@@ -1006,40 +1212,99 @@ export default function MetroMap({
           </g>
         )}
 
-        {/* Sharp atlas landmark labels (no fuzzy halo strokes!) */}
+        {/* Diagrammatic progressive labels: Terminals + pills at full view, all 262 names when zoomed in */}
         {!journey && (
           <g className="map-atlas-labels" aria-hidden="true">
+            {/* Collision-free zoom-revealed interchange & regular station labels */}
+            {placedZoomLabels.map((lbl) => {
+              const dim = Boolean(activeLegendLine && !lbl.station.lines.includes(activeLegendLine))
+              return (
+                <g key={`zoom-lbl-${lbl.station.id}`}>
+                  <rect
+                    x={lbl.rx}
+                    y={lbl.ry}
+                    width={lbl.w}
+                    height={lbl.h}
+                    rx={1 * markerScale}
+                    fill="var(--bg-canvas)"
+                  />
+                  <text
+                    x={lbl.tx}
+                    y={lbl.ty}
+                    textAnchor={lbl.anchor}
+                    fontSize={lbl.fs}
+                    className={`map-atlas-text ${lbl.station.interchange ? '' : 'map-atlas-text--station'} ${dim ? 'map-atlas-text--dim' : ''}`}
+                  >
+                    {lbl.station.name}
+                  </text>
+                </g>
+              )
+            })}
+
+            {/* Always-visible hub & terminus labels with crisp İzmir-style line pills */}
             {ATLAS_LABELS.map((item) => {
               const s = STATION_BY_ID.get(item.id)
               if (!s) return null
               const dim = Boolean(activeLegendLine && !s.lines.includes(activeLegendLine))
               const fs = labelFontSize * 0.9
-              const w = item.label.length * fs * 0.56 + 6 * markerScale
-              const h = fs + 4 * markerScale
+              const textW = item.label.length * fs * 0.56
+              const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
+              const badgeW = badgeMeta
+                ? Math.max(fs * 1.45, badgeMeta.code.length * fs * 0.7 + 4.5 * markerScale)
+                : 0
+              const badgeGap = badgeMeta ? 3.5 * markerScale : 0
+              const totalW = textW + badgeW + badgeGap + 6 * markerScale
+              const h = fs + 4.5 * markerScale
               const tx = s.x + item.dx * markerScale
               const ty = s.y + item.dy * markerScale
               const rx =
                 item.anchor === 'start'
                   ? tx - 3 * markerScale
                   : item.anchor === 'end'
-                    ? tx - w + 3 * markerScale
-                    : tx - w / 2
-              const ry = ty - fs * 0.88 - 1.5 * markerScale
+                    ? tx - totalW + 3 * markerScale
+                    : tx - totalW / 2
+              const ry = ty - fs * 0.88 - 1.75 * markerScale
+              const badgeX = rx + 2.5 * markerScale
+              const labelX = badgeMeta ? badgeX + badgeW + badgeGap : tx
+              const textAnchor = badgeMeta ? 'start' : item.anchor
+              const badgeVar = item.badgeLine ? getLineVarName(item.badgeLine) : null
 
               return (
                 <g key={item.id}>
                   <rect
                     x={rx}
                     y={ry}
-                    width={w}
+                    width={totalW}
                     height={h}
-                    rx={1 * markerScale}
+                    rx={1.5 * markerScale}
                     fill="var(--bg-canvas)"
                   />
+                  {badgeMeta && badgeVar && (
+                    <>
+                      <rect
+                        x={badgeX}
+                        y={ry + 1.25 * markerScale}
+                        width={badgeW}
+                        height={h - 2.5 * markerScale}
+                        rx={1.5 * markerScale}
+                        fill={dim ? 'var(--map-dim-edge)' : `var(--line-${badgeVar})`}
+                      />
+                      <text
+                        x={badgeX + badgeW / 2}
+                        y={ty - fs * 0.04}
+                        textAnchor="middle"
+                        fontSize={fs * 0.74}
+                        fill={dim ? 'var(--ink-muted)' : `var(--line-${badgeVar}-ink)`}
+                        className="map-terminus-badge-text"
+                      >
+                        {badgeMeta.code}
+                      </text>
+                    </>
+                  )}
                   <text
-                    x={tx}
+                    x={labelX}
                     y={ty}
-                    textAnchor={item.anchor}
+                    textAnchor={textAnchor}
                     fontSize={fs}
                     className={`map-atlas-text ${dim ? 'map-atlas-text--dim' : ''}`}
                   >
@@ -1171,15 +1436,33 @@ export default function MetroMap({
           <div className="map-legend-panel" aria-label="Metro lines legend">
             <div className="map-legend-header">
               <span>Network Lines</span>
-              {activeLegendLine && (
-                <button
-                  type="button"
-                  className="map-legend-clear"
-                  onClick={() => setActiveLegendLine(null)}
-                >
-                  Show all
-                </button>
-              )}
+              <div className="map-legend-actions">
+                {lockedLegendLine && (
+                  <button
+                    type="button"
+                    className="map-legend-clear"
+                    onClick={() => {
+                      setLockedLegendLine(null)
+                      setHoveredLegendLine(null)
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+                {journey && (
+                  <button
+                    type="button"
+                    className="map-legend-clear"
+                    onClick={() => {
+                      setLockedLegendLine(null)
+                      setHoveredLegendLine(null)
+                      setShowAllLines((prev) => !prev)
+                    }}
+                  >
+                    {showAllLines ? 'Route only' : 'Show all'}
+                  </button>
+                )}
+              </div>
             </div>
             <ul className="map-legend-list">
               {LINE_ORDER.map((lineKey) => {
@@ -1190,12 +1473,12 @@ export default function MetroMap({
                     <button
                       type="button"
                       className={`map-legend-item ${active ? 'map-legend-item--active' : ''}`}
-                      onMouseEnter={() => setActiveLegendLine(lineKey)}
+                      onMouseEnter={() => setHoveredLegendLine(lineKey)}
                       onMouseLeave={() => {
-                        setActiveLegendLine((prev) => (prev === lineKey ? null : prev))
+                        setHoveredLegendLine((prev) => (prev === lineKey ? null : prev))
                       }}
                       onClick={() =>
-                        setActiveLegendLine((prev) => (prev === lineKey ? null : lineKey))
+                        setLockedLegendLine((prev) => (prev === lineKey ? null : lineKey))
                       }
                     >
                       <span
@@ -1217,8 +1500,18 @@ export default function MetroMap({
         )}
       </div>
 
-      {/* Sharp corner map controls */}
+      {/* Sharp corner controls */}
       <div className="map-controls" aria-label="Map controls">
+        <button
+          type="button"
+          className="map-ctrl-btn"
+          title="Load Satellite map (lazy-loaded)"
+          onClick={onSwitchToSatellite}
+        >
+          <SatelliteIcon size={14} />
+          <span className="map-ctrl-text">Satellite</span>
+        </button>
+        <div className="map-ctrl-divider" />
         <button
           type="button"
           className={`map-ctrl-btn ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
@@ -1263,7 +1556,9 @@ export default function MetroMap({
           title="Reset full network view"
           aria-label="Reset map view"
           onClick={() => {
-            setActiveLegendLine(null)
+            setLockedLegendLine(null)
+            setHoveredLegendLine(null)
+            setShowAllLines(false)
             animateToBox(getFullViewForViewport())
           }}
         >

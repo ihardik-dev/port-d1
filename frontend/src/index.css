@@ -31,9 +31,10 @@
   --accent-err-bg: #fbeaea;
 
   /* Map surfaces */
-  --river-fill: #d6e2e9;
-  --river-line: #a7becc;
+  --river-fill: #d6e4ed;
+  --river-line: #a4bed0;
   --river-label: #4c6c7f;
+  --district-label: #beb7a8;
   --map-casing: #ffffff;
   --map-dim-edge: #d8d3c8;
   --map-dim-node-stroke: #c4beb2;
@@ -105,6 +106,7 @@
   --river-fill: #1b2833;
   --river-line: #2d4456;
   --river-label: #789bb3;
+  --district-label: #3a3e47;
   --map-casing: #121316;
   --map-dim-edge: #2a2e36;
   --map-dim-node-stroke: #343942;
@@ -231,6 +233,36 @@ input:focus-visible,
   user-select: none;
 }
 
+.map-district-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  fill: var(--district-label);
+  text-anchor: middle;
+  pointer-events: none;
+  user-select: none;
+}
+
+.map-diagram-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  fill: var(--ink-primary);
+  text-anchor: end;
+  pointer-events: none;
+  user-select: none;
+}
+
+.map-diagram-subtitle {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  fill: var(--ink-muted);
+  text-anchor: end;
+  pointer-events: none;
+  user-select: none;
+}
+
 .map-station {
   cursor: pointer;
 }
@@ -242,8 +274,20 @@ input:focus-visible,
   pointer-events: none;
 }
 
+.map-atlas-text--station {
+  font-weight: 500;
+  fill: var(--ink-secondary);
+}
+
 .map-atlas-text--dim {
   fill: var(--ink-muted);
+}
+
+.map-terminus-badge-text {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
 }
 
 .map-route-plaque {
@@ -1618,7 +1662,7 @@ input:focus-visible,
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 22;
+  z-index: 800;
   display: inline-flex;
   align-items: center;
   background: var(--bg-surface);
@@ -1673,11 +1717,11 @@ input:focus-visible,
   position: fixed;
   right: 16px;
   bottom: 60px;
-  z-index: 22;
+  z-index: 820;
 }
 
 .map-legend-panel {
-  width: 228px;
+  width: 248px;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   box-shadow: 3px 3px 0 var(--shadow-hard);
@@ -1688,6 +1732,7 @@ input:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
@@ -1699,6 +1744,13 @@ input:focus-visible,
   margin-bottom: 6px;
 }
 
+.map-legend-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .map-legend-clear {
   background: transparent;
   border: 0;
@@ -1708,6 +1760,7 @@ input:focus-visible,
   font-weight: 600;
   color: var(--ink-primary);
   text-decoration: underline;
+  white-space: nowrap;
 }
 
 .map-legend-list {
@@ -1779,7 +1832,7 @@ input:focus-visible,
   position: fixed;
   left: calc(var(--card-w) + 32px);
   bottom: 16px;
-  z-index: 18;
+  z-index: 750;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1918,6 +1971,152 @@ input:focus-visible,
     width: 0;
     height: 0;
   }
+}
+
+/* ================================================================
+   Lazy-Loaded Satellite Map (Leaflet + Esri World Imagery)
+   ================================================================ */
+.sat-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-canvas);
+}
+
+.sat-canvas {
+  width: 100%;
+  height: 100%;
+  background: #181b1e;
+}
+
+.sat-chunk-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  background: var(--bg-canvas);
+}
+
+.sat-loading {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 780;
+  padding: 5px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 2px 2px 0 var(--shadow-hard);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  pointer-events: none;
+}
+
+.sat-popup {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  z-index: 850;
+  min-width: 224px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 3px 3px 0 var(--shadow-hard);
+  padding: 10px 11px;
+}
+
+/* Crisp zero-blur station name tooltips for all 262 stations */
+.leaflet-tooltip.sat-label {
+  padding: 1px 5px;
+  margin: 0;
+  background: #141412;
+  color: #f2f0ea;
+  border: 1px solid #52575f;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.leaflet-tooltip.sat-label::before {
+  display: none;
+}
+
+.leaflet-tooltip.sat-label--endpoint {
+  background: #ffffff;
+  color: #141412;
+  border: 1px solid #141412;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.leaflet-tooltip.sat-label--dest {
+  background: #141412;
+  color: #ffffff;
+  border: 1px solid #ffffff;
+}
+
+.leaflet-tooltip.sat-label--route-transfer {
+  background: #ffffff;
+  color: #141412;
+  border: 1px solid #141412;
+  font-family: var(--font-display);
+  font-weight: 700;
+  padding: 1px 5px;
+}
+
+/* Zoom-progressive visibility so city view stays clean & zoom-in shows ALL 262 names */
+.sat-zoom-low .sat-label--regular,
+.sat-zoom-low .sat-label--terminal,
+.sat-zoom-low .sat-label--interchange,
+.sat-zoom-low .sat-label--route {
+  display: none;
+}
+
+.sat-zoom-mid .sat-label--regular,
+.sat-zoom-mid .sat-label--route {
+  display: none;
+}
+
+.sat-zoom-all .sat-label--regular,
+.sat-zoom-all .sat-label--terminal,
+.sat-zoom-all .sat-label--anchor,
+.sat-zoom-all .sat-label--route,
+.sat-zoom-all .sat-label--interchange,
+.sat-zoom-all .sat-label--route-transfer,
+.sat-zoom-all .sat-label--endpoint {
+  display: block;
+}
+
+/* Animated train pulse dot on Satellite map */
+.sat-pulse-icon {
+  background: transparent;
+  border: 0;
+}
+
+.sat-pulse-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border: 2.5px solid #141412;
+  box-shadow: 0 0 0 1px #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
