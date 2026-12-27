@@ -1461,7 +1461,7 @@ export default function MetroMap({
         <div className="map-controls" aria-label="Map controls">
           <button
             type="button"
-            className={`map-ctrl-btn ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
+            className={`map-ctrl-btn map-ctrl-btn--lines ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
             aria-label="Lines"
             aria-expanded={legendOpen}
             onClick={() => setLegendOpen((prev) => !prev)}
