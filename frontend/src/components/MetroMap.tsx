@@ -446,7 +446,6 @@ export default function MetroMap({
   const [legendOpen, setLegendOpen] = useState(false)
   const [lockedLegendLine, setLockedLegendLine] = useState<string | null>(null)
   const [hoveredLegendLine, setHoveredLegendLine] = useState<string | null>(null)
-  const [showAllLines, setShowAllLines] = useState(false)
   const activeLegendLine = hoveredLegendLine ?? lockedLegendLine
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined'
@@ -954,7 +953,7 @@ export default function MetroMap({
             const [x1, y1, x2, y2] = offsetSegment(a.x, a.y, b.x, b.y, offset)
             const lineColor = `var(--line-${getLineVarName(line)})`
             const isLegendHighlighted = activeLegendLine === line
-            const showColor = isLegendHighlighted || (showAllLines && !activeLegendLine)
+            const showColor = !journey && (!activeLegendLine || isLegendHighlighted)
 
             return (
               <line
@@ -1071,7 +1070,7 @@ export default function MetroMap({
               ? station.lines.includes(activeLegendLine)
               : false
             const isHovered = effectiveHoverId === station.id
-            const showColor = isLegendMember || (showAllLines && !activeLegendLine)
+            const showColor = !journey && (!activeLegendLine || isLegendMember)
             const stationLine = routeInfo.stationRouteLines.get(station.id) ??
               (isLegendMember ? activeLegendLine : station.lines[0])
             const lineColor = stationLine ? `var(--line-${getLineVarName(stationLine)})` : 'var(--ink-secondary)'
@@ -1115,7 +1114,7 @@ export default function MetroMap({
                     cy={station.y}
                     r={radius + 4.2 * markerScale}
                     fill="none"
-                    stroke={lineColor}
+                    stroke={showColor || isOnRoute ? lineColor : 'var(--ink-muted)'}
                     strokeWidth={1.3 * markerScale}
                   />
                 )}
@@ -1402,19 +1401,6 @@ export default function MetroMap({
                     Clear
                   </button>
                 )}
-                {journey && (
-                  <button
-                    type="button"
-                    className="map-legend-clear"
-                    onClick={() => {
-                      setLockedLegendLine(null)
-                      setHoveredLegendLine(null)
-                      setShowAllLines((prev) => !prev)
-                    }}
-                  >
-                    {showAllLines ? 'Route only' : 'Show all'}
-                  </button>
-                )}
               </div>
             </div>
             <ul className="map-legend-list">
@@ -1510,7 +1496,6 @@ export default function MetroMap({
             onClick={() => {
               setLockedLegendLine(null)
               setHoveredLegendLine(null)
-              setShowAllLines(false)
               animateToBox(getFullViewForViewport())
             }}
           >
