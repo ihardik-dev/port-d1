@@ -7,7 +7,6 @@ import { METRO_NETWORK, STATION_BY_ID } from '../lib/network'
 import type { Journey, NetworkStation, Station } from '../types'
 import {
   CloseIcon,
-  LayersIcon,
   MinusIcon,
   PlusIcon,
   ResetIcon,
@@ -620,70 +619,70 @@ export default function SatelliteMap({
         )}
       </div>
 
-      {/* Sharp corner controls + Schematic switch */}
-      <div className="map-controls" aria-label="Map controls">
+      <div className="map-actions">
         <button
           type="button"
-          className="map-ctrl-btn map-ctrl-btn--active"
-          title="Switch back to fast Schematic SVG map"
+          className="map-mode-btn"
+          title="Switch to schematic map"
+          aria-label="Schematic map"
           onClick={onSwitchToSchematic}
         >
           <SchematicIcon size={14} />
           <span className="map-ctrl-text">Schematic</span>
         </button>
-        <div className="map-ctrl-divider" />
-        <button
-          type="button"
-          className={`map-ctrl-btn ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
-          title="Toggle lines legend"
-          aria-expanded={legendOpen}
-          onClick={() => setLegendOpen((prev) => !prev)}
-        >
-          <LayersIcon size={14} />
-          <span className="map-ctrl-text">Lines</span>
-        </button>
-        <div className="map-ctrl-divider" />
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Zoom in"
-          aria-label="Zoom in"
-          onClick={() => mapRef.current?.zoomIn()}
-        >
-          <PlusIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Zoom out"
-          aria-label="Zoom out"
-          onClick={() => mapRef.current?.zoomOut()}
-        >
-          <MinusIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Fit route"
-          aria-label="Fit route"
-          onClick={fitActiveOrBounds}
-        >
-          <TargetIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Reset Delhi NCR view"
-          aria-label="Reset map view"
-          onClick={() => {
-            setLockedLegendLine(null)
-            setHoveredLegendLine(null)
-            setShowAllLines(false)
-            mapRef.current?.fitBounds(bounds.strict, getFitPadding())
-          }}
-        >
-          <ResetIcon size={14} />
-        </button>
+        <div className="map-controls" aria-label="Map controls">
+          <button
+            type="button"
+            className={`map-ctrl-btn ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
+            aria-label="Lines"
+            aria-expanded={legendOpen}
+            onClick={() => setLegendOpen((prev) => !prev)}
+          >
+            <span className="map-ctrl-lines">Lines</span>
+          </button>
+          <div className="map-ctrl-divider" />
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Zoom in"
+            aria-label="Zoom in"
+            onClick={() => mapRef.current?.zoomIn()}
+          >
+            <PlusIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Zoom out"
+            aria-label="Zoom out"
+            onClick={() => mapRef.current?.zoomOut()}
+          >
+            <MinusIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Fit route"
+            aria-label="Fit route"
+            onClick={fitActiveOrBounds}
+          >
+            <TargetIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Reset Delhi NCR view"
+            aria-label="Reset map view"
+            onClick={() => {
+              setLockedLegendLine(null)
+              setHoveredLegendLine(null)
+              setShowAllLines(false)
+              mapRef.current?.fitBounds(bounds.strict, getFitPadding())
+            }}
+          >
+            <ResetIcon size={14} />
+          </button>
+        </div>
       </div>
 
       {/* Attribution strip */}

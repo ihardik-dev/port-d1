@@ -34,124 +34,82 @@ function TrainLegRow({
   const intermediate = leg.stops.slice(1, -1)
   const hopCount = Math.max(0, leg.stops.length - 1)
   const distKm = getLegDistanceKm(leg.stops.map((s) => s.id))
-  const [expanded, setExpanded] = useState(intermediate.length <= 5)
+  const distanceLabel = distKm === null ? undefined : `About ${distKm.toFixed(1)} km on this line`
+  const stopLabel = `${hopCount} ${hopCount === 1 ? 'stop' : 'stops'}`
+  const [expanded, setExpanded] = useState(intermediate.length <= 4)
 
   if (!board || !alight) return null
 
   return (
     <li
       className="itin-leg itin-reveal"
-      style={{ '--leg-index': legIndex } as CSSProperties}
+      style={{ '--leg-index': legIndex, '--leg-color': lineColor } as CSSProperties}
     >
-      {/* Boarding station */}
-      <div
-        className="itin-row itin-row--station"
-        onMouseEnter={() => onHoverStation(board.id)}
-        onMouseLeave={() => onHoverStation(null)}
-        onClick={() => onFocusStation(board.id)}
-      >
-        <div className="itin-track">
-          <span
-            className="itin-line-seg itin-line-seg--bottom"
-            style={{ backgroundColor: lineColor }}
-          />
-          <span
-            className={`itin-node ${isFirst ? 'itin-node--origin' : 'itin-node--interchange'}`}
-            style={{ borderColor: isFirst ? 'var(--ink-primary)' : lineColor }}
-          />
-        </div>
-        <div className="itin-content">
-          <div className="itin-station-row">
-            <span className="itin-station-name">{board.name}</span>
-            {isFirst && <span className="itin-tag">Origin</span>}
-          </div>
-          <div className="itin-leg-meta">
-            <LineBadge line={leg.line} variant="plate" />
-            {leg.towards && <span className="itin-towards">towards {leg.towards}</span>}
-          </div>
-        </div>
+      <div className="itin-station-row">
+        <button
+          type="button"
+          className="itin-station-name"
+          onMouseEnter={() => onHoverStation(board.id)}
+          onMouseLeave={() => onHoverStation(null)}
+          onClick={() => onFocusStation(board.id)}
+        >
+          {board.name}
+        </button>
+        {isFirst && <span className="itin-tag">Origin</span>}
       </div>
 
-      {/* Intermediate stops */}
-      <div className="itin-row itin-row--middle">
-        <div className="itin-track">
-          <span
-            className="itin-line-seg itin-line-seg--full"
-            style={{ backgroundColor: lineColor }}
-          />
-        </div>
-        <div className="itin-content">
-          <div className="itin-middle-bar">
-            {intermediate.length > 0 ? (
+      <div className="itin-leg-meta">
+        <LineBadge line={leg.line} variant="plate" />
+        {leg.towards && <span>towards {leg.towards}</span>}
+        <span aria-hidden="true">·</span>
+        {intermediate.length > 0 ? (
+          <button
+            type="button"
+            className="itin-toggle"
+            title={distanceLabel}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {stopLabel}
+            <ChevronIcon
+              size={10}
+              className={`itin-chevron ${expanded ? 'itin-chevron--open' : ''}`}
+            />
+          </button>
+        ) : (
+          <span className="itin-stop-count" title={distanceLabel}>{stopLabel}</span>
+        )}
+      </div>
+
+      {expanded && intermediate.length > 0 && (
+        <ul className="itin-sublist">
+          {intermediate.map((stop, index) => (
+            <li key={`${stop.id}-${index}`}>
               <button
                 type="button"
-                className="itin-toggle"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((prev) => !prev)}
+                className="itin-substop"
+                onMouseEnter={() => onHoverStation(stop.id)}
+                onMouseLeave={() => onHoverStation(null)}
+                onClick={() => onFocusStation(stop.id)}
               >
-                <ChevronIcon
-                  size={12}
-                  className={`itin-chevron ${expanded ? 'itin-chevron--open' : ''}`}
-                />
-                <span>
-                  {hopCount} {hopCount === 1 ? 'stop' : 'stops'}
-                  {distKm !== null ? ` · ${distKm.toFixed(1)} km` : ''}
-                </span>
+                {stop.name}
               </button>
-            ) : (
-              <span className="itin-middle-static">
-                1 stop{distKm !== null ? ` · ${distKm.toFixed(1)} km` : ''}
-              </span>
-            )}
-          </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
-          {expanded && intermediate.length > 0 && (
-            <ul className="itin-sublist">
-              {intermediate.map((stop, idx) => (
-                <li
-                  key={`${stop.id}-${idx}`}
-                  className="itin-substop"
-                  onMouseEnter={() => onHoverStation(stop.id)}
-                  onMouseLeave={() => onHoverStation(null)}
-                  onClick={() => onFocusStation(stop.id)}
-                >
-                  <span
-                    className="itin-subdot"
-                    style={{ borderColor: lineColor }}
-                    aria-hidden="true"
-                  />
-                  <span>{stop.name}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      {/* Alighting station */}
-      <div
-        className="itin-row itin-row--station"
-        onMouseEnter={() => onHoverStation(alight.id)}
-        onMouseLeave={() => onHoverStation(null)}
-        onClick={() => onFocusStation(alight.id)}
-      >
-        <div className="itin-track">
-          <span
-            className="itin-line-seg itin-line-seg--top"
-            style={{ backgroundColor: lineColor }}
-          />
-          <span
-            className={`itin-node ${isLast ? 'itin-node--destination' : 'itin-node--interchange'}`}
-            style={{ borderColor: isLast ? 'var(--ink-primary)' : lineColor }}
-          />
-        </div>
-        <div className="itin-content">
-          <div className="itin-station-row">
-            <span className="itin-station-name">{alight.name}</span>
-            {isLast && <span className="itin-tag itin-tag--dest">Destination</span>}
-            {!isLast && <span className="itin-tag itin-tag--transfer">Change line</span>}
-          </div>
-        </div>
+      <div className="itin-station-row">
+        <button
+          type="button"
+          className="itin-station-name"
+          onMouseEnter={() => onHoverStation(alight.id)}
+          onMouseLeave={() => onHoverStation(null)}
+          onClick={() => onFocusStation(alight.id)}
+        >
+          {alight.name}
+        </button>
+        <span className="itin-tag">{isLast ? 'Destination' : 'Change'}</span>
       </div>
     </li>
   )
@@ -182,54 +140,45 @@ function WalkLegRow({
       className="itin-walk itin-reveal"
       style={{ '--leg-index': legIndex } as CSSProperties}
     >
-      <div className="itin-row">
-        <div className="itin-track">
-          <span className="itin-walk-rail" aria-hidden="true" />
-        </div>
-        <div className="itin-content itin-walk-content">
-          <WalkIcon size={13} className="itin-walk-icon" />
-          <span className="itin-walk-text">
-            Walk from{' '}
-            <button
-              type="button"
-              className="itin-inline-link"
-              onMouseEnter={() => onHoverStation(from.id)}
-              onMouseLeave={() => onHoverStation(null)}
-              onClick={() => onFocusStation(from.id)}
-            >
-              {from.name}
-            </button>{' '}
-            to{' '}
-            <button
-              type="button"
-              className="itin-inline-link"
-              onMouseEnter={() => onHoverStation(to.id)}
-              onMouseLeave={() => onHoverStation(null)}
-              onClick={() => onFocusStation(to.id)}
-            >
-              {to.name}
-            </button>
-          </span>
-          <span className="itin-walk-time">{walkLabel}</span>
-        </div>
+      <div className="itin-walk-content">
+        <WalkIcon size={13} className="itin-walk-icon" />
+        <span className="itin-walk-text">
+          Walk from{' '}
+          <button
+            type="button"
+            className="itin-inline-link"
+            onMouseEnter={() => onHoverStation(from.id)}
+            onMouseLeave={() => onHoverStation(null)}
+            onClick={() => onFocusStation(from.id)}
+          >
+            {from.name}
+          </button>{' '}
+          to{' '}
+          <button
+            type="button"
+            className="itin-inline-link"
+            onMouseEnter={() => onHoverStation(to.id)}
+            onMouseLeave={() => onHoverStation(null)}
+            onClick={() => onFocusStation(to.id)}
+          >
+            {to.name}
+          </button>
+        </span>
+        <span className="itin-walk-time">{walkLabel}</span>
       </div>
 
       {isLast && (
-        <div
-          className="itin-row itin-row--station"
-          onMouseEnter={() => onHoverStation(to.id)}
-          onMouseLeave={() => onHoverStation(null)}
-          onClick={() => onFocusStation(to.id)}
-        >
-          <div className="itin-track">
-            <span className="itin-node itin-node--destination" />
-          </div>
-          <div className="itin-content">
-            <div className="itin-station-row">
-              <span className="itin-station-name">{to.name}</span>
-              <span className="itin-tag itin-tag--dest">Destination</span>
-            </div>
-          </div>
+        <div className="itin-station-row">
+          <button
+            type="button"
+            className="itin-station-name"
+            onMouseEnter={() => onHoverStation(to.id)}
+            onMouseLeave={() => onHoverStation(null)}
+            onClick={() => onFocusStation(to.id)}
+          >
+            {to.name}
+          </button>
+          <span className="itin-tag">Destination</span>
         </div>
       )}
     </li>

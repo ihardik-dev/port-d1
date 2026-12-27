@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
 import { getLineMeta, getLineVarName, LINE_ORDER, sortLineKeys } from '../lib/lines'
 import {
@@ -13,7 +13,6 @@ import {
 import type { Journey, NetworkStation, Station } from '../types'
 import {
   CloseIcon,
-  LayersIcon,
   MinusIcon,
   PlusIcon,
   ResetIcon,
@@ -23,8 +22,13 @@ import {
 import { LineStrip } from './LineBadge'
 
 type ViewBox = { x: number; y: number; w: number; h: number }
+type MapSize = { width: number; height: number }
 
 const MIN_W = 140
+
+function getMapScale(viewBox: ViewBox, size: MapSize): number {
+  return Math.min(size.width / viewBox.w, size.height / viewBox.h)
+}
 
 const ATLAS_LABELS: ReadonlyArray<{
   id: string
@@ -210,29 +214,28 @@ function resolveRoutePlaques(
   viewBox: ViewBox,
   markerScale: number,
   baseFontSize: number,
-  safeLeftSvg: number,
   safeBottomSvg: number,
 ): PlacedPlaque[] {
   const placed: PlacedPlaque[] = []
-  const padX = 10 * markerScale
+  const padX = 5.5 * markerScale
   const edgeMargin = 8 * markerScale
-  const gap = 13 * markerScale
+  const gap = 10 * markerScale
   const farGap = 28 * markerScale
-  const minBoundX = viewBox.x + edgeMargin + safeLeftSvg
-  const minBoundY = safeLeftSvg > 0 ? viewBox.y + edgeMargin : viewBox.y - viewBox.h * 0.55
+  const minBoundX = viewBox.x + edgeMargin
+  const minBoundY = viewBox.y + edgeMargin
   const maxBoundY = viewBox.y + viewBox.h - edgeMargin - safeBottomSvg
 
   for (const item of items) {
     const { station, role } = item
     const fontSize = (role === 'transfer' ? 0.88 : 0.96) * baseFontSize
     const w = Math.max(44 * markerScale, station.name.length * fontSize * 0.56 + padX * 1.6)
-    const h = fontSize + 7 * markerScale
+    const h = fontSize + 6 * markerScale
 
     const candidates: Array<[number, number, number]> = [
       [station.x - w / 2, station.y - h - gap, role === 'origin' ? 0 : 12],
-      [station.x - w / 2, station.y + gap, role === 'destination' ? 0 : 12],
-      [station.x + gap, station.y - h / 2, 16],
-      [station.x - w - gap, station.y - h / 2, 16],
+      [station.x - w / 2, station.y + gap, 12],
+      [station.x + gap, station.y - h / 2, 12],
+      [station.x - w - gap, station.y - h / 2, role === 'origin' ? 16 : 0],
       [station.x + gap * 0.8, station.y - h - gap * 0.8, 28],
       [station.x - w - gap * 0.8, station.y - h - gap * 0.8, 28],
       [station.x + gap * 0.8, station.y + gap * 0.8, 28],
@@ -330,12 +333,9 @@ function offsetSegment(
   return [x1 + nx * offset, y1 + ny * offset, x2 + nx * offset, y2 + ny * offset]
 }
 
-/** Shifts default full-network view slightly right on desktop so the entire network clears the floating planner card. */
 function getFullViewForViewport(): ViewBox {
   if (typeof window !== 'undefined' && window.innerWidth > 900) {
-    const w = VIEW_WIDTH * 1.38
-    const h = w * (VIEW_HEIGHT / VIEW_WIDTH)
-    return { x: -365, y: -120, w, h }
+    return { x: -VIEW_WIDTH * 0.06, y: -VIEW_HEIGHT * 0.06, w: VIEW_WIDTH * 1.12, h: VIEW_HEIGHT * 1.12 }
   }
   return { x: 0, y: 120, w: VIEW_WIDTH, h: VIEW_HEIGHT }
 }
@@ -384,36 +384,22 @@ function computeFitBox(
         ? window.innerHeight / window.innerWidth
         : aspect
 
-  // Compute the visible viewBox height/width taking preserveAspectRatio="meet" into account
-  const availFractionX = isDesktop ? 0.64 : 0.9
-  const availFractionY = isDesktop ? 0.82 : 0.34
+  // A fitted route leaves room for its labels and the mobile sheet.
+  const availFractionX = isDesktop ? 0.7 : 0.9
+  const availFractionY = isDesktop ? 0.5 : 0.34
   const neededVisibleW = (spanX * (1 + padFactor * 2)) / availFractionX
   const neededVisibleH = (spanY * (1 + padFactor * 2)) / availFractionY
 
-  let w = neededVisibleW
-  let h = w * aspect
-  // Convert needed visible height into corresponding SVG viewBox width
-  const wForHeight =
-    actualAspect >= aspect
-      ? neededVisibleH / actualAspect
-      : neededVisibleH / aspect
-  if (wForHeight > w) {
-    w = wForHeight
-    h = w * aspect
-  }
-  w = Math.max(260, Math.min(VIEW_WIDTH * 1.48, w))
-  h = w * aspect
-
-  // Actual rendered SVG coordinate span across the full container (xMidYMid meet)
-  const visibleW = actualAspect < aspect ? h / actualAspect : w
-  const visibleH = actualAspect >= aspect ? w * actualAspect : h
+  const widthPerUnit = Math.max(1, aspect / actualAspect)
+  const heightPerUnit = Math.max(aspect, actualAspect)
+  const fitWidth = Math.max(neededVisibleW / widthPerUnit, neededVisibleH / heightPerUnit)
+  const w = Math.max(260, Math.min(VIEW_WIDTH * 1.48, fitWidth))
+  const h = w * aspect
 
   const cx = (minX + maxX) / 2
   const cy = (minY + maxY) / 2
-  // Shift camera LEFT on desktop so route sits centered in the open right area (card covers ~left 29%)
-  const camOffsetX = isDesktop ? -visibleW * 0.14 : 0
-  // Shift camera DOWN on mobile (positive y) so route sits cleanly in the upper visible area above the half bottom sheet
-  const camOffsetY = isDesktop ? 0 : visibleH * 0.24
+  const camOffsetX = isDesktop ? -w * widthPerUnit * 0.085 : 0
+  const camOffsetY = isDesktop ? -h * 0.205 : w * heightPerUnit * 0.24
   return clampView({ x: cx - w / 2 + camOffsetX, y: cy - h / 2 + camOffsetY, w, h })
 }
 
@@ -439,6 +425,7 @@ export default function MetroMap({
   onSwitchToSatellite,
 }: MetroMapProps) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const riverPathId = useId()
   const animRef = useRef<number | null>(null)
   const dragRef = useRef<{
     pointerId: number
@@ -450,6 +437,8 @@ export default function MetroMap({
 
   const [viewBox, setViewBox] = useState<ViewBox>(() => getFullViewForViewport())
   const viewBoxRef = useRef<ViewBox>(viewBox)
+  const [mapSize, setMapSize] = useState<MapSize | null>(null)
+  const mapAspect = mapSize ? mapSize.height / mapSize.width : undefined
 
   const [isDragging, setIsDragging] = useState(false)
   const [hoveredStationId, setHoveredStationId] = useState<string | null>(null)
@@ -520,38 +509,26 @@ export default function MetroMap({
     }
   }, [])
 
-  // Auto-fit map when active journey changes
   useEffect(() => {
-    const rect = svgRef.current?.getBoundingClientRect()
-    const aspect = rect && rect.width > 0 ? rect.height / rect.width : undefined
+    const svg = svgRef.current
+    if (!svg) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setMapSize({ width, height })
+    })
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [])
+
+  // Fit the route when the selected journey or map pane changes.
+  useEffect(() => {
+    if (!mapAspect) return
     if (journey && journey.station_ids.length > 0) {
-      animateToBox(computeFitBox(journey.station_ids, 0.22, aspect))
+      animateToBox(computeFitBox(journey.station_ids, 0.22, mapAspect))
     } else if (!journey) {
       animateToBox(getFullViewForViewport())
     }
-  }, [journey, animateToBox])
-
-  // Re-fit gracefully on viewport resize (e.g. desktop <-> mobile)
-  useEffect(() => {
-    let timer: number | null = null
-    function handleResize() {
-      if (timer !== null) window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        const rect = svgRef.current?.getBoundingClientRect()
-        const aspect = rect && rect.width > 0 ? rect.height / rect.width : undefined
-        if (journey && journey.station_ids.length > 0) {
-          animateToBox(computeFitBox(journey.station_ids, 0.22, aspect))
-        } else {
-          animateToBox(getFullViewForViewport())
-        }
-      }, 150)
-    }
-    window.addEventListener('resize', handleResize)
-    return () => {
-      window.removeEventListener('resize', handleResize)
-      if (timer !== null) window.clearTimeout(timer)
-    }
-  }, [journey, animateToBox])
+  }, [journey, mapAspect, animateToBox])
 
   // Pan to station when clicked in itinerary
   useEffect(() => {
@@ -559,12 +536,10 @@ export default function MetroMap({
     const station = STATION_BY_ID.get(focusStationTrigger.id)
     if (!station) return
     const current = viewBoxRef.current
-    const isDesktop = window.innerWidth > 900
     const nextW = Math.min(current.w, 420)
     const nextH = nextW * (VIEW_HEIGHT / VIEW_WIDTH)
-    const xShift = isDesktop ? nextW * 0.14 : 0
     animateToBox({
-      x: station.x - nextW / 2 - xShift,
+      x: station.x - nextW / 2,
       y: station.y - nextH / 2,
       w: nextW,
       h: nextH,
@@ -576,6 +551,7 @@ export default function MetroMap({
   const routeInfo = useMemo(() => {
     const activeStationIds = new Set<string>()
     const transferStationIds = new Set<string>()
+    const stationRouteLines = new Map<string, string>()
     const activeSegments: Array<{
       key: string
       fromId: string
@@ -592,6 +568,7 @@ export default function MetroMap({
       return {
         activeStationIds,
         transferStationIds,
+        stationRouteLines,
         activeSegments,
         originId: from?.id ?? null,
         destinationId: to?.id ?? null,
@@ -637,6 +614,10 @@ export default function MetroMap({
       if (legIndex > 0) {
         const board = leg.stops[0]
         if (board) transferStationIds.add(board.id)
+      }
+
+      for (const stop of leg.stops) {
+        stationRouteLines.set(stop.id, leg.line)
       }
 
       for (let i = 0; i < leg.stops.length - 1; i += 1) {
@@ -700,6 +681,7 @@ export default function MetroMap({
     return {
       activeStationIds,
       transferStationIds,
+      stationRouteLines,
       activeSegments,
       originId,
       destinationId,
@@ -711,7 +693,6 @@ export default function MetroMap({
   }, [journey, from, to])
 
   const zoomRatio = VIEW_WIDTH / viewBox.w
-  const hasDimming = Boolean(activeLegendLine) || (Boolean(journey) && !showAllLines)
   const effectiveHoverId = highlightedStationId ?? hoveredStationId
   const hoveredStation = effectiveHoverId ? STATION_BY_ID.get(effectiveHoverId) ?? null : null
   const hoveredHasPlaque = Boolean(
@@ -726,8 +707,13 @@ export default function MetroMap({
     }
     const vb = viewBoxRef.current
     const rect = svgRef.current?.getBoundingClientRect()
-    const fx = rect && clientX !== undefined ? (clientX - rect.left) / rect.width : 0.5
-    const fy = rect && clientY !== undefined ? (clientY - rect.top) / rect.height : 0.5
+    let fx = 0.5
+    let fy = 0.5
+    if (rect && rect.width > 0 && rect.height > 0 && clientX !== undefined && clientY !== undefined) {
+      const scale = getMapScale(vb, rect)
+      fx += (clientX - rect.left - rect.width / 2) / (vb.w * scale)
+      fy += (clientY - rect.top - rect.height / 2) / (vb.h * scale)
+    }
     const newW = Math.max(MIN_W, Math.min(VIEW_WIDTH * 1.55, vb.w * factor))
     const newH = newW * (VIEW_HEIGHT / VIEW_WIDTH)
     const newX = vb.x + (vb.w - newW) * fx
@@ -754,7 +740,6 @@ export default function MetroMap({
       startBox: viewBoxRef.current,
       moved: false,
     }
-    event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
@@ -762,13 +747,17 @@ export default function MetroMap({
     if (!drag || drag.pointerId !== event.pointerId) return
     const dxPx = event.clientX - drag.startX
     const dyPx = event.clientY - drag.startY
-    if (!drag.moved && Math.hypot(dxPx, dyPx) < 4) return
-    drag.moved = true
-    setIsDragging(true)
+    if (!drag.moved) {
+      if (Math.hypot(dxPx, dyPx) < 4) return
+      drag.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+      setIsDragging(true)
+    }
     const rect = svgRef.current?.getBoundingClientRect()
     if (!rect || rect.width === 0 || rect.height === 0) return
-    const dx = (dxPx / rect.width) * drag.startBox.w
-    const dy = (dyPx / rect.height) * drag.startBox.h
+    const scale = getMapScale(drag.startBox, rect)
+    const dx = dxPx / scale
+    const dy = dyPx / scale
     setViewBox(
       clampView({
         x: drag.startBox.x - dx,
@@ -806,31 +795,31 @@ export default function MetroMap({
   }
 
   function fitActiveRoute() {
-    const rect = svgRef.current?.getBoundingClientRect()
-    const aspect = rect && rect.width > 0 ? rect.height / rect.width : undefined
     if (journey && journey.station_ids.length > 0) {
-      animateToBox(computeFitBox(journey.station_ids, 0.22, aspect))
+      animateToBox(computeFitBox(journey.station_ids, 0.22, mapAspect))
     } else if (from && to) {
-      animateToBox(computeFitBox([from.id, to.id], 0.26, aspect))
+      animateToBox(computeFitBox([from.id, to.id], 0.26, mapAspect))
     } else {
       animateToBox(getFullViewForViewport())
     }
   }
 
-  function toPercent(station: NetworkStation) {
+  function getPopupPosition(station: NetworkStation) {
+    if (!mapSize) return undefined
+    const scale = getMapScale(viewBox, mapSize)
     return {
-      left: `${((station.x - viewBox.x) / viewBox.w) * 100}%`,
-      top: `${((station.y - viewBox.y) / viewBox.h) * 100}%`,
+      left: (mapSize.width - viewBox.w * scale) / 2 + (station.x - viewBox.x) * scale,
+      top: (mapSize.height - viewBox.h * scale) / 2 + (station.y - viewBox.y) * scale,
     }
   }
 
   const labelFontSize = Math.max(6.2, Math.min(10.6, 10.2 / Math.pow(zoomRatio, 0.72)))
-  const baseLineWidth = Math.max(2.4, Math.min(5.2, 4.3 / Math.pow(zoomRatio, 0.42)))
-  const activeLineWidth = Math.max(3.6, Math.min(7.2, 6.0 / Math.pow(zoomRatio, 0.35)))
+  const baseLineWidth = Math.max(1.1, Math.min(2.8, 1.8 / Math.pow(zoomRatio, 0.58)))
+  const activeLineWidth = Math.max(1.8, Math.min(4.8, 3.4 / Math.pow(zoomRatio, 0.58)))
   const markerScale = Math.min(1.08, 1 / Math.pow(zoomRatio, 0.65))
+  const svgUnitsPerPixel = mapSize ? 1 / getMapScale(viewBox, mapSize) : 1
   const showInterchangeLabels = !journey && zoomRatio >= 1.45
   const showAllStationLabels = !journey && zoomRatio >= 1.9
-  const showTitleStamp = !journey && zoomRatio < 1.35
 
   const placedZoomLabels = useMemo(() => {
     if (!showInterchangeLabels && !showAllStationLabels) return []
@@ -868,24 +857,29 @@ export default function MetroMap({
   }, [showInterchangeLabels, showAllStationLabels, viewBox, markerScale, labelFontSize])
 
   const placedPlaques = useMemo(() => {
-    if (!journey || routeInfo.labelStations.length === 0) return []
+    if (!journey || !mapSize || routeInfo.labelStations.length === 0) return []
     const activeCoords = Array.from(routeInfo.activeStationIds)
       .map((id) => STATION_BY_ID.get(id))
       .filter((s): s is NetworkStation => Boolean(s))
       .map((s) => ({ x: s.x, y: s.y }))
     const isDesktop = typeof window !== 'undefined' && window.innerWidth > 900
-    const safeLeftSvg = isDesktop ? viewBox.w * 0.28 : 0
-    const safeBottomSvg = isDesktop ? viewBox.h * 0.05 : -viewBox.h * 0.15
+    const visibleWidth = mapSize.width * svgUnitsPerPixel
+    const visibleHeight = mapSize.height * svgUnitsPerPixel
+    const visibleBox = {
+      x: viewBox.x - (visibleWidth - viewBox.w) / 2,
+      y: viewBox.y - (visibleHeight - viewBox.h) / 2,
+      w: visibleWidth,
+      h: visibleHeight,
+    }
     return resolveRoutePlaques(
       routeInfo.labelStations,
       activeCoords,
-      viewBox,
-      markerScale,
-      labelFontSize,
-      safeLeftSvg,
-      safeBottomSvg,
+      visibleBox,
+      svgUnitsPerPixel,
+      12 * svgUnitsPerPixel,
+      isDesktop ? 48 * svgUnitsPerPixel : 0,
     )
-  }, [journey, routeInfo, viewBox, markerScale, labelFontSize])
+  }, [journey, routeInfo, viewBox, mapSize, svgUnitsPerPixel])
 
   return (
     <div className="map-stage">
@@ -905,6 +899,9 @@ export default function MetroMap({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onPointerLeave={() => {
+          if (!dragRef.current?.moved) dragRef.current = null
+        }}
       >
         {/* Subtle Yamuna river geographical ribbon */}
         {yamunaPath && (
@@ -912,63 +909,37 @@ export default function MetroMap({
             <path
               d={yamunaPath}
               fill="none"
-              stroke="var(--river-fill)"
-              strokeWidth={28}
+              stroke="var(--river-line)"
+              strokeWidth={11}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             <path
+              id={riverPathId}
               d={yamunaPath}
               fill="none"
-              stroke="var(--river-line)"
-              strokeWidth={1.1}
-              strokeDasharray="4 6"
+              stroke="var(--river-fill)"
+              strokeWidth={10}
+              strokeLinecap="round"
             />
-            <text
-              x={688}
-              y={506}
-              transform="rotate(63 688 506)"
-              className="map-river-label"
-            >
-              YAMUNA RIVER
+            <text dy="2.7" className="map-river-label">
+              <textPath href={`#${riverPathId}`} startOffset="63%">YAMUNA</textPath>
             </text>
           </g>
         )}
 
-        {/* Diagrammatic NCR zone/district watermarks (İzmir transit map style) */}
-        <g className="map-districts" aria-hidden="true">
-          {NCR_DISTRICTS.map((d) => (
-            <text
-              key={d.label}
-              x={d.x}
-              y={d.y}
-              fontSize={d.size}
-              className="map-district-label"
-            >
-              {d.label}
-            </text>
-          ))}
-        </g>
-
-        {/* Poster-style diagram title stamp in open upper-right area (full view, no route) */}
-        {showTitleStamp && (
-          <g className="map-title-stamp" aria-hidden="true">
-            <text x={952} y={54} fontSize={26} className="map-diagram-title">
-              DELHI METRO
-            </text>
-            <text x={952} y={71} fontSize={10.5} className="map-diagram-subtitle">
-              TRANSIT DIAGRAM · 262 STNS
-            </text>
-            {LINE_ORDER.map((lineKey, idx) => (
-              <rect
-                key={lineKey}
-                x={952 - (LINE_ORDER.length - idx) * 18 + 3}
-                y={80}
-                width={14}
-                height={5}
-                rx={1}
-                fill={`var(--line-${getLineVarName(lineKey)})`}
-              />
+        {!journey && (
+          <g className="map-districts" aria-hidden="true">
+            {NCR_DISTRICTS.map((district) => (
+              <text
+                key={district.label}
+                x={district.x}
+                y={district.y}
+                fontSize={district.size * 0.8}
+                className="map-district-label"
+              >
+                {district.label}
+              </text>
             ))}
           </g>
         )}
@@ -983,7 +954,7 @@ export default function MetroMap({
             const [x1, y1, x2, y2] = offsetSegment(a.x, a.y, b.x, b.y, offset)
             const lineColor = `var(--line-${getLineVarName(line)})`
             const isLegendHighlighted = activeLegendLine === line
-            const dimmed = hasDimming && !isLegendHighlighted
+            const showColor = isLegendHighlighted || (showAllLines && !activeLegendLine)
 
             return (
               <line
@@ -992,8 +963,8 @@ export default function MetroMap({
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke={dimmed ? 'var(--map-dim-edge)' : lineColor}
-                strokeWidth={isLegendHighlighted ? baseLineWidth * 1.45 : baseLineWidth}
+                stroke={showColor ? lineColor : 'var(--map-dim-edge)'}
+                strokeWidth={isLegendHighlighted ? baseLineWidth * 1.3 : baseLineWidth}
                 strokeLinecap="round"
               />
             )
@@ -1013,8 +984,8 @@ export default function MetroMap({
                 y1={a.y}
                 x2={b.x}
                 y2={b.y}
-                stroke={hasDimming ? 'var(--map-dim-edge)' : 'var(--ink-primary)'}
-                strokeWidth={Math.max(1.4, baseLineWidth * 0.6)}
+                stroke="var(--map-dim-node-stroke)"
+                strokeWidth={Math.max(1, baseLineWidth * 0.6)}
                 strokeDasharray="3 3"
               />
             )
@@ -1043,7 +1014,7 @@ export default function MetroMap({
                   x2={x2}
                   y2={y2}
                   stroke="var(--map-casing)"
-                  strokeWidth={activeLineWidth + 3.8 * markerScale}
+                  strokeWidth={activeLineWidth + 2.8 * markerScale}
                   strokeLinecap="round"
                 />
               )
@@ -1100,38 +1071,25 @@ export default function MetroMap({
               ? station.lines.includes(activeLegendLine)
               : false
             const isHovered = effectiveHoverId === station.id
-            const dimmed = hasDimming && !isOnRoute && !isOrigin && !isDest && !isLegendMember
+            const showColor = isLegendMember || (showAllLines && !activeLegendLine)
+            const stationLine = routeInfo.stationRouteLines.get(station.id) ??
+              (isLegendMember ? activeLegendLine : station.lines[0])
+            const lineColor = stationLine ? `var(--line-${getLineVarName(stationLine)})` : 'var(--ink-secondary)'
+            let radius = (station.interchange ? 3.2 : 1.55) * markerScale
+            const fill = journey && !isOnRoute && !showColor ? 'var(--bg-canvas)' : 'var(--bg-surface)'
+            let stroke = showColor ? lineColor : 'var(--map-dim-node-stroke)'
+            let strokeW = (station.interchange ? 1.25 : 0.8) * markerScale
 
-            const primaryColor = `var(--line-${getLineVarName(station.lines[0] ?? 'GRAY')})`
-            let radius = station.interchange ? 4.4 * markerScale : 2.35 * markerScale
-            let fill = 'var(--bg-surface)'
-            let stroke = station.interchange ? 'var(--ink-primary)' : primaryColor
-            let strokeW = station.interchange ? 2.0 * markerScale : 1.35 * markerScale
-
-            if (dimmed) {
-              fill = station.interchange ? 'var(--bg-canvas)' : 'var(--map-dim-edge)'
-              stroke = 'var(--map-dim-node-stroke)'
+            if (isOnRoute) {
+              radius = 2.1 * markerScale
+              stroke = lineColor
+              strokeW = 1 * markerScale
             }
-
-            if (isOnRoute && !isOrigin && !isDest && !isTransferOnRoute) {
-              radius = 3.6 * markerScale
-              fill = 'var(--bg-surface)'
-              stroke = 'var(--ink-primary)'
-              strokeW = 1.45 * markerScale
+            if (isOrigin || isDest || isTransferOnRoute) {
+              radius = 3.8 * markerScale
+              stroke = lineColor
+              strokeW = 1.55 * markerScale
             }
-            if (isTransferOnRoute && !isOrigin && !isDest) {
-              radius = 5.4 * markerScale
-              fill = 'var(--bg-surface)'
-              stroke = 'var(--ink-primary)'
-              strokeW = 2.2 * markerScale
-            }
-            if (isOrigin || isDest) {
-              radius = 6.2 * markerScale
-              fill = isOrigin ? 'var(--bg-surface)' : 'var(--ink-primary)'
-              stroke = 'var(--ink-primary)'
-              strokeW = 2.5 * markerScale
-            }
-
             return (
               <g
                 key={station.id}
@@ -1157,8 +1115,8 @@ export default function MetroMap({
                     cy={station.y}
                     r={radius + 4.2 * markerScale}
                     fill="none"
-                    stroke="var(--accent-signal)"
-                    strokeWidth={2 * markerScale}
+                    stroke={lineColor}
+                    strokeWidth={1.3 * markerScale}
                   />
                 )}
 
@@ -1175,40 +1133,33 @@ export default function MetroMap({
           })}
         </g>
 
-        {/* Live 60fps animated metro car pulse along active route */}
+        {/* Train marker follows the active route geometry. */}
         {!prefersReducedMotion && routeInfo.pulsePath && (
           <g key={routeInfo.pulseKey} className="map-train-pulse" aria-hidden="true">
             <rect
-              x={-7.5 * markerScale}
-              y={-3.4 * markerScale}
-              width={15 * markerScale}
-              height={6.8 * markerScale}
-              rx={1.1 * markerScale}
+              x={-10 * markerScale}
+              y={-4.3 * markerScale}
+              width={20 * markerScale}
+              height={8.6 * markerScale}
+              rx={4.3 * markerScale}
               fill="var(--pulse-fill)"
               stroke="var(--pulse-stroke)"
-              strokeWidth={1.3 * markerScale}
-            >
-              <animateMotion
-                dur={routeInfo.pulseDuration}
-                repeatCount="indefinite"
-                rotate="auto"
-                path={routeInfo.pulsePath}
-              />
-            </rect>
-            <rect
-              x={3.6 * markerScale}
-              y={-1.8 * markerScale}
-              width={2.5 * markerScale}
-              height={3.6 * markerScale}
-              fill="var(--accent-signal)"
-            >
-              <animateMotion
-                dur={routeInfo.pulseDuration}
-                repeatCount="indefinite"
-                rotate="auto"
-                path={routeInfo.pulsePath}
-              />
-            </rect>
+              strokeWidth={0.85 * markerScale}
+            />
+            <path
+              d="M-5 1.6h9.7V.2L3-1.7h-8zm1.6-2.1H1m1.4 0H3"
+              transform={`scale(${markerScale})`}
+              fill="none"
+              stroke="var(--pulse-stroke)"
+              strokeWidth={0.8}
+              strokeLinejoin="round"
+            />
+            <animateMotion
+              dur={routeInfo.pulseDuration}
+              repeatCount="indefinite"
+              rotate="auto"
+              path={routeInfo.pulsePath}
+            />
           </g>
         )}
 
@@ -1328,26 +1279,28 @@ export default function MetroMap({
                     y1={plaque.station.y}
                     x2={plaque.leaderX}
                     y2={plaque.leaderY}
-                    stroke="var(--ink-primary)"
-                    strokeWidth={1.1 * markerScale}
+                    stroke="var(--map-plaque-border)"
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
                   />
                   <rect
                     x={plaque.x}
                     y={plaque.y}
                     width={plaque.w}
                     height={plaque.h}
-                    rx={1 * markerScale}
-                    fill={dark ? 'var(--ink-primary)' : 'var(--bg-surface)'}
-                    stroke="var(--ink-primary)"
-                    strokeWidth={1.2 * markerScale}
+                    rx={3 * svgUnitsPerPixel}
+                    fill={dark ? 'var(--map-destination)' : 'var(--bg-surface)'}
+                    stroke="var(--map-plaque-border)"
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
                   />
                   <text
                     x={plaque.x + plaque.w / 2}
                     y={plaque.y + plaque.h / 2 + plaque.fontSize * 0.34}
                     textAnchor="middle"
                     fontSize={plaque.fontSize}
-                    fontWeight={plaque.role === 'transfer' ? 600 : 700}
-                    fill={dark ? 'var(--ink-inverse)' : 'var(--ink-primary)'}
+                    fontWeight={600}
+                    fill={dark ? '#fff' : 'var(--ink-primary)'}
                   >
                     {plaque.station.name}
                   </text>
@@ -1362,7 +1315,7 @@ export default function MetroMap({
       {hoveredStation && hoveredStation.id !== selectedPopupId && !hoveredHasPlaque && (
         <div
           className="map-tooltip"
-          style={toPercent(hoveredStation)}
+          style={getPopupPosition(hoveredStation)}
           aria-hidden="true"
         >
           <div className="map-tooltip-name">{hoveredStation.name}</div>
@@ -1379,7 +1332,7 @@ export default function MetroMap({
       {popupStation && (
         <div
           className="map-popup"
-          style={toPercent(popupStation)}
+          style={getPopupPosition(popupStation)}
           role="dialog"
           aria-label={`Assign ${popupStation.name}`}
         >
@@ -1500,77 +1453,74 @@ export default function MetroMap({
         )}
       </div>
 
-      {/* Sharp corner controls */}
-      <div className="map-controls" aria-label="Map controls">
+      <div className="map-actions">
         <button
           type="button"
-          className="map-ctrl-btn"
-          title="Load Satellite map (lazy-loaded)"
+          className="map-mode-btn"
+          title="Switch to satellite map"
+          aria-label="Satellite map"
           onClick={onSwitchToSatellite}
         >
           <SatelliteIcon size={14} />
           <span className="map-ctrl-text">Satellite</span>
         </button>
-        <div className="map-ctrl-divider" />
-        <button
-          type="button"
-          className={`map-ctrl-btn ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
-          title="Toggle lines legend"
-          aria-expanded={legendOpen}
-          onClick={() => setLegendOpen((prev) => !prev)}
-        >
-          <LayersIcon size={14} />
-          <span className="map-ctrl-text">Lines</span>
-        </button>
-        <div className="map-ctrl-divider" />
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Zoom in"
-          aria-label="Zoom in"
-          onClick={() => zoomBy(0.76)}
-        >
-          <PlusIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Zoom out"
-          aria-label="Zoom out"
-          onClick={() => zoomBy(1.3)}
-        >
-          <MinusIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title={journey ? 'Fit route' : 'Fit selected stations'}
-          aria-label="Fit route"
-          onClick={fitActiveRoute}
-        >
-          <TargetIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className="map-ctrl-btn"
-          title="Reset full network view"
-          aria-label="Reset map view"
-          onClick={() => {
-            setLockedLegendLine(null)
-            setHoveredLegendLine(null)
-            setShowAllLines(false)
-            animateToBox(getFullViewForViewport())
-          }}
-        >
-          <ResetIcon size={14} />
-        </button>
+        <div className="map-controls" aria-label="Map controls">
+          <button
+            type="button"
+            className={`map-ctrl-btn ${legendOpen ? 'map-ctrl-btn--active' : ''}`}
+            aria-label="Lines"
+            aria-expanded={legendOpen}
+            onClick={() => setLegendOpen((prev) => !prev)}
+          >
+            <span className="map-ctrl-lines">Lines</span>
+          </button>
+          <div className="map-ctrl-divider" />
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Zoom in"
+            aria-label="Zoom in"
+            onClick={() => zoomBy(0.76)}
+          >
+            <PlusIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Zoom out"
+            aria-label="Zoom out"
+            onClick={() => zoomBy(1.3)}
+          >
+            <MinusIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title={journey ? 'Fit route' : 'Fit selected stations'}
+            aria-label="Fit route"
+            onClick={fitActiveRoute}
+          >
+            <TargetIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            title="Reset full network view"
+            aria-label="Reset map view"
+            onClick={() => {
+              setLockedLegendLine(null)
+              setHoveredLegendLine(null)
+              setShowAllLines(false)
+              animateToBox(getFullViewForViewport())
+            }}
+          >
+            <ResetIcon size={14} />
+          </button>
+        </div>
       </div>
 
-      {/* Solid opaque attribution strip */}
       <div className="map-attribution">
         <span>Schematic from bundled GTFS</span>
-        <span aria-hidden="true">·</span>
-        <span>Click any station to set From / To</span>
       </div>
     </div>
   )

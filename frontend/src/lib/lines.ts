@@ -309,7 +309,7 @@ export function buildComparisonInsight(
     }
     const minPhrase = timeDiffMin === 0 ? 'under a minute' : `about ${timeDiffMin} min`
     if (transferDiff > 0) {
-      return `Saves ${minPhrase} overall compared to the fewest-transfer option, using ${transferDiff} extra ${transferWord}.`
+      return `Saves ${minPhrase} overall with ${transferDiff} extra ${transferWord}.`
     }
     return `Saves ${minPhrase} overall with the same number of interchanges.`
   }

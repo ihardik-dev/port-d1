@@ -67,8 +67,8 @@ function RouteCard({
     <>
       <LineProportionBar journey={journey} />
       <div className="route-card-head">
-        <span className="route-card-tag">{tag}</span>
         {active && !single && <span className="route-card-active-dot" aria-hidden="true" />}
+        <span className="route-card-tag">{tag}</span>
       </div>
       <div className="route-card-time">{formatDuration(journey.total_seconds)}</div>
       <div className="route-card-metrics">

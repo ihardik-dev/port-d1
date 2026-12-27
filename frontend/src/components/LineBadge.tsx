@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { getLineBadgeColors, getLineMeta, getLineVarName, sortLineKeys } from '../lib/lines'
 
 type LineBadgeProps = {
@@ -33,7 +34,7 @@ export function LineBadge({ line, variant = 'plate' }: LineBadgeProps) {
   }
 
   return (
-    <span className="line-plate" style={getLineBadgeColors(line)}>
+    <span className="line-plate" style={{ '--badge-color': `var(--line-${token})` } as CSSProperties}>
       <span className="line-plate-code">{meta.code}</span>
       <span className="line-plate-name">{meta.shortLabel}</span>
     </span>

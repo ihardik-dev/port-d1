@@ -4,9 +4,7 @@ import {
   AlertIcon,
   ArrowRightIcon,
   CheckIcon,
-  CopyIcon,
   MoonIcon,
-  ResetIcon,
   SunIcon,
   SwapIcon,
 } from './components/Icons'
@@ -113,6 +111,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle')
+  const [pickerReset, setPickerReset] = useState(0)
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half')
   const [dragOffsetY, setDragOffsetY] = useState(0)
   const [isSheetDragging, setIsSheetDragging] = useState(false)
@@ -237,6 +236,7 @@ export default function App() {
   function resetAll() {
     setFrom(null)
     setTo(null)
+    setPickerReset((value) => value + 1)
     clearJourneys()
     setSheetSnap('half')
   }
@@ -398,8 +398,31 @@ export default function App() {
 
   return (
     <div className="app-viewport">
-      {/* Full-bleed edge-to-edge interactive map canvas */}
-      <main className="map-layer" aria-label="Delhi Metro network map">
+      <header className="app-header">
+        <h1 className="app-title">
+          <span className="app-brand">Delhi Metro</span>
+          <span className="app-subtitle">Route Planner</span>
+        </h1>
+        <div className="utility-bar" aria-label="Application controls">
+          <span className="utility-spec">
+            {METRO_NETWORK.stations.length} STN · 11 LINES
+          </span>
+          <button
+            type="button"
+            className="utility-btn utility-btn--theme"
+            title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            onClick={toggleTheme}
+          >
+            {theme === 'light' ? <MoonIcon size={15} /> : <SunIcon size={15} />}
+          </button>
+          <button type="button" className="utility-btn" onClick={resetAll}>
+            Clear
+          </button>
+        </div>
+      </header>
+
+      <main className={`map-layer map-layer--${mapMode}`} aria-label="Delhi Metro network map">
         {mapMode === 'satellite' ? (
           <Suspense
             fallback={
@@ -434,32 +457,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating top-right utility strip (desktop & mobile) */}
-      <div className="utility-bar" aria-label="Application controls">
-        <span className="utility-brand-mobile">Delhi Metro</span>
-        <span className="utility-spec">
-          {METRO_NETWORK.stations.length} STN · 11 LINES
-        </span>
-        <span className="utility-rule" aria-hidden="true" />
-        <button
-          type="button"
-          className="utility-btn"
-          title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-          aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-          onClick={toggleTheme}
-        >
-          {theme === 'light' ? <MoonIcon size={13} /> : <SunIcon size={13} />}
-          <span className="utility-btn-text">{theme === 'light' ? 'Dark' : 'Light'}</span>
-        </button>
-        {(from || to || journeys) && (
-          <button type="button" className="utility-btn utility-btn--bordered" onClick={resetAll}>
-            <ResetIcon size={12} />
-            <span>Clear</span>
-          </button>
-        )}
-      </div>
-
-      {/* Floating planner & itinerary card (left rail on desktop, bottom-sheet drawer on mobile) */}
       <aside
         className={`planner-card planner-card--${sheetSnap} ${isSheetDragging ? 'planner-card--dragging' : ''}`}
         style={
@@ -489,24 +486,11 @@ export default function App() {
           <span className="sheet-handle-bar" aria-hidden="true" />
         </div>
 
-        {/* Brand header inside floating card (desktop) */}
-        <header className="card-header">
-          <div className="card-titles">
-            <span className="card-brand">Delhi Metro</span>
-            <span className="card-sub">Route Planner</span>
-          </div>
-          <span className="card-kbd-hint">
-            <kbd>/</kbd> search
-          </span>
-        </header>
-
-        {/* Station search inputs */}
         <div className="planner-box">
           <div className="picker-stack">
-            <div className="picker-connector" aria-hidden="true" />
             <StationPicker
+              key={`from-${pickerReset}`}
               label="From"
-              roleKind="origin"
               placeholder="Origin station"
               selected={from}
               inputRef={fromInputRef}
@@ -527,8 +511,8 @@ export default function App() {
               <SwapIcon size={14} />
             </button>
             <StationPicker
+              key={`to-${pickerReset}`}
               label="To"
-              roleKind="destination"
               placeholder="Destination station"
               selected={to}
               onSelect={(station) => {
@@ -619,25 +603,9 @@ export default function App() {
           {!loading && journeys && hasResults && activeJourney && (
             <div className="results">
               <div className="results-toolbar">
-                <span className="results-eyebrow">Route comparison</span>
-                <button
-                  type="button"
-                  className={`copy-btn ${copyStatus === 'copied' ? 'copy-btn--ok' : ''}`}
-                  onClick={copyLink}
-                >
-                  {copyStatus === 'copied' ? (
-                    <>
-                      <CheckIcon size={13} />
-                      <span>Link copied</span>
-                    </>
-                  ) : copyStatus === 'error' ? (
-                    <span>Copy failed</span>
-                  ) : (
-                    <>
-                      <CopyIcon size={13} />
-                      <span>Share link</span>
-                    </>
-                  )}
+                <button type="button" className="copy-btn" onClick={copyLink}>
+                  {copyStatus === 'copied' && <CheckIcon size={13} />}
+                  {copyStatus === 'copied' ? 'Link copied' : copyStatus === 'error' ? 'Copy failed' : 'Share link'}
                 </button>
               </div>
 
@@ -649,31 +617,21 @@ export default function App() {
                 onSelect={setSelectedOption}
               />
 
-              <div className="itinerary-section">
-                <div className="itinerary-header">
-                  <h2 className="itinerary-title">Itinerary</h2>
-                  <span className="itinerary-sub">Tap stop to locate on map</span>
-                </div>
+              <section className="itinerary-section" aria-label="Itinerary">
                 <ItineraryTimeline
                   journey={activeJourney}
                   journeyKey={activeJourneyKey}
                   onHoverStation={setHighlightedStationId}
                   onFocusStation={handleFocusStationFromItinerary}
                 />
-              </div>
+              </section>
             </div>
           )}
 
           {!loading && !error && !journeys && (
             <div className="empty-state">
-              <h1 className="empty-heading">Compare fastest &amp; fewest-transfer routes</h1>
-              <p className="empty-copy">
-                Search any two stations across the Delhi Metro network, or click stations
-                directly on the map.
-              </p>
-
               <div className="quick-section">
-                <div className="quick-heading">Sample journeys</div>
+                <h2 className="quick-heading">Sample journeys</h2>
                 <ul className="quick-list">
                   {QUICK_ROUTES.map((item) => (
                     <li key={`${item.from.id}-${item.to.id}`}>

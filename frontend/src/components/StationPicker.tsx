@@ -3,11 +3,10 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { STATION_BY_ID } from '../lib/network'
 import type { Station } from '../types'
 import { CloseIcon } from './Icons'
-import { LineStrip } from './LineBadge'
+import { LineBadge, LineStrip } from './LineBadge'
 
 type StationPickerProps = {
   label: string
-  roleKind: 'origin' | 'destination'
   placeholder: string
   selected: Station | null
   inputRef?: RefObject<HTMLInputElement | null>
@@ -17,7 +16,6 @@ type StationPickerProps = {
 
 export default function StationPicker({
   label,
-  roleKind,
   placeholder,
   selected,
   inputRef,
@@ -146,117 +144,105 @@ export default function StationPicker({
   const hasValue = Boolean(selected || query.length > 0)
 
   return (
-    <div
-      ref={containerRef}
-      className={`picker ${roleKind === 'origin' ? 'picker--origin' : 'picker--destination'} ${selected ? 'picker--selected' : ''}`}
-    >
-      <div className="picker-rail" aria-hidden="true">
-        <span className={`picker-node picker-node--${roleKind}`} />
+    <div ref={containerRef} className="picker">
+      <label htmlFor={inputId} className="picker-label">
+        {label}
+      </label>
+
+      <div className="picker-input-wrap">
+        <span className="picker-marker">
+          {selectedLines[0] && <LineBadge line={selectedLines[0]} variant="dot" />}
+        </span>
+        <input
+          ref={resolvedInputRef}
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showDropdown && Boolean(suggestions && suggestions.length > 0)}
+          aria-controls={listboxId}
+          aria-activedescendant={
+            showDropdown && activeIndex >= 0 && suggestions?.[activeIndex]
+              ? `${listboxId}-opt-${activeIndex}`
+              : undefined
+          }
+          className="picker-input"
+          value={selected ? selected.name : query}
+          placeholder={placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          onFocus={() => {
+            if (!selected && query.trim().length >= 2) {
+              setOpen(true)
+            }
+          }}
+          onChange={(event) => {
+            const nextValue = event.target.value
+            setQuery(nextValue)
+            if (selected) onSelect(null)
+            setSuggestions(null)
+            setError('')
+            setActiveIndex(-1)
+            if (nextValue.trim().length < 2) setLoading(false)
+            setOpen(true)
+          }}
+          onKeyDown={handleKeyDown}
+        />
+
+        {hasValue && (
+          <button
+            type="button"
+            className="picker-clear"
+            aria-label={`Clear ${label.toLowerCase()} station`}
+            onClick={clearField}
+          >
+            <CloseIcon size={12} />
+          </button>
+        )}
       </div>
 
-      <div className="picker-body">
-        <label htmlFor={inputId} className="picker-label">
-          {label}
-        </label>
+      {showDropdown && (
+        <div className="picker-popover">
+          {loading && <div className="picker-status">Searching stations…</div>}
 
-        <div className="picker-input-wrap">
-          <input
-            ref={resolvedInputRef}
-            id={inputId}
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={showDropdown && Boolean(suggestions && suggestions.length > 0)}
-            aria-controls={listboxId}
-            aria-activedescendant={
-              showDropdown && activeIndex >= 0 && suggestions?.[activeIndex]
-                ? `${listboxId}-opt-${activeIndex}`
-                : undefined
-            }
-            className="picker-input"
-            value={selected ? selected.name : query}
-            placeholder={placeholder}
-            autoComplete="off"
-            spellCheck={false}
-            onFocus={() => {
-              if (!selected && query.trim().length >= 2) {
-                setOpen(true)
-              }
-            }}
-            onChange={(event) => {
-              const nextValue = event.target.value
-              setQuery(nextValue)
-              if (selected) onSelect(null)
-              setSuggestions(null)
-              setError('')
-              setActiveIndex(-1)
-              if (nextValue.trim().length < 2) setLoading(false)
-              setOpen(true)
-            }}
-            onKeyDown={handleKeyDown}
-          />
-
-          {selected && selectedLines.length > 0 && (
-            <div className="picker-selected-lines">
-              <LineStrip lines={selectedLines} mode="dot" />
+          {!loading && error && (
+            <div className="picker-status picker-status--error" role="alert">
+              {error}
             </div>
           )}
 
-          {hasValue && (
-            <button
-              type="button"
-              className="picker-clear"
-              aria-label={`Clear ${label.toLowerCase()} station`}
-              onClick={clearField}
-            >
-              <CloseIcon size={12} />
-            </button>
+          {!loading && !error && suggestions && suggestions.length === 0 && (
+            <div className="picker-status">No matching stations for “{query.trim()}”.</div>
+          )}
+
+          {!loading && !error && suggestions && suggestions.length > 0 && (
+            <ul id={listboxId} role="listbox" className="picker-list">
+              {suggestions.map((station, index) => {
+                const isActive = index === activeIndex
+                return (
+                  <li
+                    key={station.id}
+                    id={`${listboxId}-opt-${index}`}
+                    role="option"
+                    aria-selected={isActive}
+                    className={`picker-option ${isActive ? 'picker-option--active' : ''}`}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      pickStation(station)
+                    }}
+                  >
+                    <span className="picker-option-name">{station.name}</span>
+                    <span className="picker-option-meta">
+                      <LineStrip lines={station.lines} mode="code" />
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </div>
-
-        {showDropdown && (
-          <div className="picker-popover">
-            {loading && <div className="picker-status">Searching stations…</div>}
-
-            {!loading && error && (
-              <div className="picker-status picker-status--error" role="alert">
-                {error}
-              </div>
-            )}
-
-            {!loading && !error && suggestions && suggestions.length === 0 && (
-              <div className="picker-status">No matching stations for “{query.trim()}”.</div>
-            )}
-
-            {!loading && !error && suggestions && suggestions.length > 0 && (
-              <ul id={listboxId} role="listbox" className="picker-list">
-                {suggestions.map((station, index) => {
-                  const isActive = index === activeIndex
-                  return (
-                    <li
-                      key={station.id}
-                      id={`${listboxId}-opt-${index}`}
-                      role="option"
-                      aria-selected={isActive}
-                      className={`picker-option ${isActive ? 'picker-option--active' : ''}`}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      onMouseDown={(event) => {
-                        event.preventDefault()
-                        pickStation(station)
-                      }}
-                    >
-                      <span className="picker-option-name">{station.name}</span>
-                      <span className="picker-option-meta">
-                        <LineStrip lines={station.lines} mode="code" />
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   )
 }
