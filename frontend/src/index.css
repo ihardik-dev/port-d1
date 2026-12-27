@@ -382,7 +382,6 @@ input:focus-visible,
 }
 
 .picker-stack {
-  position: relative;
   display: grid;
   gap: 10px;
 }
@@ -392,12 +391,16 @@ input:focus-visible,
   min-width: 0;
 }
 
-.picker-label {
-  display: block;
-  height: 15px;
+.picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 4px;
-  color: var(--ink-muted);
-  font: 10px/15px var(--font-mono);
+}
+
+.picker-label {
+  color: var(--ink-primary);
+  font: 700 10px/15px var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -483,10 +486,6 @@ input:focus-visible,
 }
 
 .swap-btn {
-  position: absolute;
-  top: 53px;
-  right: 11px;
-  z-index: 4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -497,6 +496,15 @@ input:focus-visible,
   border-radius: 50%;
   background: var(--bg-surface);
   color: var(--ink-secondary);
+}
+
+@media (min-width: 901px) {
+  .swap-btn {
+    position: absolute;
+    top: -9px;
+    right: 11px;
+    z-index: 4;
+  }
 }
 
 .swap-btn:hover:not(:disabled) {
@@ -886,7 +894,6 @@ input:focus-visible,
   background: transparent;
 }
 
-.nearest-hint,
 .nearest-status,
 .nearest-error {
   margin: 0;
@@ -1756,7 +1763,7 @@ input:focus-visible,
   font-size: calc(10px * var(--planner-text-scale, 1));
 }
 
-.planner-card :is(.quick-item-note, .sheet-footnote, .nearest-title, .nearest-hint, .nearest-status, .nearest-error, .nearest-distance) {
+.planner-card :is(.quick-item-note, .sheet-footnote, .nearest-title, .nearest-status, .nearest-error, .nearest-distance) {
   font-size: calc(11px * var(--planner-text-scale, 1));
 }
 
@@ -1948,6 +1955,10 @@ input:focus-visible,
   .planner-box {
     margin: 0 14px;
     padding: 12px 0;
+  }
+
+  .picker-stack {
+    gap: 6px;
   }
 
   .planner-card {

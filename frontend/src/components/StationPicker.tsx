@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent, RefObject } from 'react'
+import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import { STATION_BY_ID } from '../lib/network'
 import type { Station } from '../types'
 import { CloseIcon } from './Icons'
@@ -7,6 +7,7 @@ import { LineBadge, LineStrip } from './LineBadge'
 
 type StationPickerProps = {
   label: string
+  labelAction?: ReactNode
   placeholder: string
   selected: Station | null
   inputRef?: RefObject<HTMLInputElement | null>
@@ -16,6 +17,7 @@ type StationPickerProps = {
 
 export default function StationPicker({
   label,
+  labelAction,
   placeholder,
   selected,
   inputRef,
@@ -145,9 +147,12 @@ export default function StationPicker({
 
   return (
     <div ref={containerRef} className="picker">
-      <label htmlFor={inputId} className="picker-label">
-        {label}
-      </label>
+      <div className="picker-heading">
+        <label htmlFor={inputId} className="picker-label">
+          {label}
+        </label>
+        {labelAction}
+      </div>
 
       <div className="picker-input-wrap">
         <span className="picker-marker">

@@ -521,19 +521,21 @@ export default function App() {
               }}
               onSubmitReady={findRoute}
             />
-            <button
-              type="button"
-              className="swap-btn"
-              title="Swap origin and destination"
-              aria-label="Swap origin and destination"
-              disabled={!from && !to}
-              onClick={swapStations}
-            >
-              <SwapIcon size={14} />
-            </button>
             <StationPicker
               key={`to-${pickerReset}`}
               label="To"
+              labelAction={
+                <button
+                  type="button"
+                  className="swap-btn"
+                  title="Swap origin and destination"
+                  aria-label="Swap origin and destination"
+                  disabled={!from && !to}
+                  onClick={swapStations}
+                >
+                  <SwapIcon size={14} />
+                </button>
+              }
               placeholder="Destination station"
               selected={to}
               onSelect={(station) => {

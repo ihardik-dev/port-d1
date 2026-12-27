@@ -187,16 +187,6 @@ export default function NearestMetroPanel({
         )}
       </div>
 
-      {!selectedPlace && !loading && !error && query.trim().length < 2 && (
-        <p className="nearest-hint">
-          Try &ldquo;Lodhi Garden&rdquo; or &ldquo;Khan Market&rdquo;.
-        </p>
-      )}
-
-      <p className="nearest-hint">
-        Place data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
-      </p>
-
       {loading && <p className="nearest-status">Searching places…</p>}
       {error && <p className="nearest-error">{error}</p>}
 
@@ -293,6 +283,11 @@ export default function NearestMetroPanel({
             })}
           </ul>
         </div>
+      )}
+      {(selectedPlace || (results && results.length > 0)) && (
+        <footer className="nearest-status">
+          © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+        </footer>
       )}
     </section>
   )
