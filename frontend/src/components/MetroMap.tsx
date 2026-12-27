@@ -114,7 +114,6 @@ function resolveZoomLabels(
   // Prioritize interchanges over regular stations
   const candidates = stations
     .filter((s) => {
-      if (ATLAS_LABEL_IDS.has(s.id)) return false
       if (!showAll && !s.interchange) return false
       return s.x >= minX && s.x <= maxX && s.y >= minY && s.y <= maxY
     })
@@ -817,43 +816,8 @@ export default function MetroMap({
   const activeLineWidth = Math.max(1.8, Math.min(4.8, 3.4 / Math.pow(zoomRatio, 0.58)))
   const markerScale = Math.min(1.08, 1 / Math.pow(zoomRatio, 0.65))
   const svgUnitsPerPixel = mapSize ? 1 / getMapScale(viewBox, mapSize) : 1
-  const showInterchangeLabels = !journey && zoomRatio >= 1.45
-  const showAllStationLabels = !journey && zoomRatio >= 1.9
-
-  const placedZoomLabels = useMemo(() => {
-    if (!showInterchangeLabels && !showAllStationLabels) return []
-    const atlasRects = ATLAS_LABELS.map((item) => {
-      const s = STATION_BY_ID.get(item.id)
-      if (!s) return null
-      const fs = labelFontSize * 0.9
-      const textW = item.label.length * fs * 0.56
-      const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
-      const badgeW = badgeMeta
-        ? Math.max(fs * 1.45, badgeMeta.code.length * fs * 0.7 + 4.5 * markerScale)
-        : 0
-      const totalW = textW + badgeW + (badgeMeta ? 3.5 * markerScale : 0) + 6 * markerScale
-      const h = fs + 4.5 * markerScale
-      const tx = s.x + item.dx * markerScale
-      const ty = s.y + item.dy * markerScale
-      const rx =
-        item.anchor === 'start'
-          ? tx - 3 * markerScale
-          : item.anchor === 'end'
-            ? tx - totalW + 3 * markerScale
-            : tx - totalW / 2
-      const ry = ty - fs * 0.88 - 1.75 * markerScale
-      return { x: rx, y: ry, w: totalW, h }
-    }).filter((r): r is { x: number; y: number; w: number; h: number } => Boolean(r))
-
-    return resolveZoomLabels(
-      METRO_NETWORK.stations,
-      atlasRects,
-      viewBox,
-      markerScale,
-      labelFontSize,
-      showAllStationLabels,
-    )
-  }, [showInterchangeLabels, showAllStationLabels, viewBox, markerScale, labelFontSize])
+  const showInterchangeLabels = zoomRatio >= 1.45
+  const showAllStationLabels = zoomRatio >= 1.9
 
   const placedPlaques = useMemo(() => {
     if (!journey || !mapSize || routeInfo.labelStations.length === 0) return []
@@ -879,6 +843,44 @@ export default function MetroMap({
       isDesktop ? 48 * svgUnitsPerPixel : 0,
     )
   }, [journey, routeInfo, viewBox, mapSize, svgUnitsPerPixel])
+
+  const placedZoomLabels = useMemo(() => {
+    if (!showInterchangeLabels && !showAllStationLabels) return []
+    const atlasRects = journey ? placedPlaques : ATLAS_LABELS.map((item) => {
+      const s = STATION_BY_ID.get(item.id)
+      if (!s) return null
+      const fs = labelFontSize * 0.9
+      const textW = item.label.length * fs * 0.56
+      const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
+      const badgeW = badgeMeta
+        ? Math.max(fs * 1.45, badgeMeta.code.length * fs * 0.7 + 4.5 * markerScale)
+        : 0
+      const totalW = textW + badgeW + (badgeMeta ? 3.5 * markerScale : 0) + 6 * markerScale
+      const h = fs + 4.5 * markerScale
+      const tx = s.x + item.dx * markerScale
+      const ty = s.y + item.dy * markerScale
+      const rx =
+        item.anchor === 'start'
+          ? tx - 3 * markerScale
+          : item.anchor === 'end'
+            ? tx - totalW + 3 * markerScale
+            : tx - totalW / 2
+      const ry = ty - fs * 0.88 - 1.75 * markerScale
+      return { x: rx, y: ry, w: totalW, h }
+    }).filter((r): r is { x: number; y: number; w: number; h: number } => Boolean(r))
+
+    const excludedIds = journey
+      ? new Set(placedPlaques.map((plaque) => plaque.station.id))
+      : ATLAS_LABEL_IDS
+    return resolveZoomLabels(
+      METRO_NETWORK.stations.filter((station) => !excludedIds.has(station.id)),
+      atlasRects,
+      viewBox,
+      markerScale,
+      labelFontSize,
+      showAllStationLabels,
+    )
+  }, [showInterchangeLabels, showAllStationLabels, journey, placedPlaques, viewBox, markerScale, labelFontSize])
 
   return (
     <div className="map-stage">
@@ -1163,7 +1165,7 @@ export default function MetroMap({
         )}
 
         {/* Diagrammatic progressive labels: Terminals + pills at full view, all 262 names when zoomed in */}
-        {!journey && (
+        {(!journey || placedZoomLabels.length > 0) && (
           <g className="map-atlas-labels" aria-hidden="true">
             {/* Collision-free zoom-revealed interchange & regular station labels */}
             {placedZoomLabels.map((lbl) => {
@@ -1192,7 +1194,7 @@ export default function MetroMap({
             })}
 
             {/* Always-visible hub & terminus labels with crisp İzmir-style line pills */}
-            {ATLAS_LABELS.map((item) => {
+            {!journey && ATLAS_LABELS.map((item) => {
               const s = STATION_BY_ID.get(item.id)
               if (!s) return null
               const dim = Boolean(activeLegendLine && !s.lines.includes(activeLegendLine))

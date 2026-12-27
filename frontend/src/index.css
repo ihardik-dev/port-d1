@@ -624,6 +624,16 @@ input:focus-visible,
   background: var(--bg-hover);
 }
 
+.btn--clear {
+  margin-left: auto;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+}
+
+.btn--clear:hover {
+  background: var(--bg-hover);
+}
+
 .btn--secondary:disabled {
   color: var(--ink-muted);
   cursor: default;

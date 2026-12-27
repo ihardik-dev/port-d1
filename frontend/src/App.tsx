@@ -551,6 +551,10 @@ export default function App() {
             >
               Try example
             </button>
+
+            <button type="button" className="btn btn--clear" onClick={resetAll}>
+              Clear
+            </button>
           </div>
         </div>
 
@@ -658,8 +662,7 @@ export default function App() {
               </div>
 
               <div className="sheet-footnote">
-                Estimated fixed durations from bundled GTFS data. Excludes initial train wait
-                and walking to or from the station.
+                Travel times are approximate and exclude the initial train wait.
               </div>
             </div>
           )}
