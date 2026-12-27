@@ -793,7 +793,8 @@ input:focus-visible,
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 9px 11px;
+  min-height: 40px;
+  padding: 11px 13px;
   border: 1px solid var(--border-strong);
   border-radius: var(--control-radius);
   background: var(--bg-card);
