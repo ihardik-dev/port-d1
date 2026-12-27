@@ -1,0 +1,6 @@
+.git
+frontend
+data
+tests
+**/__pycache__
+**/.env*
