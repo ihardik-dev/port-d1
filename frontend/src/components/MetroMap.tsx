@@ -811,6 +811,7 @@ export default function MetroMap({
   }
 
   const labelFontSize = Math.max(6.2, Math.min(10.6, 10.2 / Math.pow(zoomRatio, 0.72)))
+  const atlasLabelFontSize = labelFontSize * 0.9 * 1.2
   const baseLineWidth = Math.max(1.1, Math.min(2.8, 1.8 / Math.pow(zoomRatio, 0.58)))
   const activeLineWidth = Math.max(1.8, Math.min(4.8, 3.4 / Math.pow(zoomRatio, 0.58)))
   const markerScale = Math.min(1.08, 1 / Math.pow(zoomRatio, 0.65))
@@ -848,7 +849,7 @@ export default function MetroMap({
     const atlasRects = journey ? placedPlaques : ATLAS_LABELS.map((item) => {
       const s = STATION_BY_ID.get(item.id)
       if (!s) return null
-      const fs = labelFontSize * 0.9
+      const fs = atlasLabelFontSize
       const textW = item.label.length * fs * 0.56
       const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
       const badgeW = badgeMeta
@@ -879,7 +880,7 @@ export default function MetroMap({
       labelFontSize,
       showAllStationLabels,
     )
-  }, [showInterchangeLabels, showAllStationLabels, journey, placedPlaques, viewBox, markerScale, labelFontSize])
+  }, [showInterchangeLabels, showAllStationLabels, journey, placedPlaques, viewBox, markerScale, labelFontSize, atlasLabelFontSize])
 
   return (
     <div className="map-stage">
@@ -1197,7 +1198,7 @@ export default function MetroMap({
               const s = STATION_BY_ID.get(item.id)
               if (!s) return null
               const dim = Boolean(activeLegendLine && !s.lines.includes(activeLegendLine))
-              const fs = labelFontSize * 0.9
+              const fs = atlasLabelFontSize
               const textW = item.label.length * fs * 0.56
               const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
               const badgeW = badgeMeta

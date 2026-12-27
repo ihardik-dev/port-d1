@@ -638,7 +638,7 @@ export default function App() {
           {!loading && !error && !journeys && (
             <div className="empty-state">
               <div className="quick-section">
-                <h2 className="quick-heading">Sample journeys</h2>
+                <h2 className="quick-heading">Example routes</h2>
                 <ul className="quick-list">
                   {QUICK_ROUTES.map((item) => (
                     <li key={`${item.from.id}-${item.to.id}`}>
