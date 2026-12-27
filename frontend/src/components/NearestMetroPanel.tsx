@@ -12,21 +12,49 @@ type PlaceResult = {
   lon: number
 }
 
-type PhotonFeature = {
-  geometry?: {
-    coordinates?: [number, number]
+type IndexedPlace = [name: string, lat: number, lon: number, subtitle: string, aliases: string]
+
+let placeIndex: Promise<IndexedPlace[]> | undefined
+
+function loadPlaceIndex(): Promise<IndexedPlace[]> {
+  placeIndex ??= fetch(`${import.meta.env.BASE_URL}delhi-ncr-places.json`)
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Unable to load places')
+      return (await response.json()) as IndexedPlace[]
+    })
+    .catch((error: unknown) => {
+      placeIndex = undefined
+      throw error
+    })
+  return placeIndex
+}
+
+function normalizeName(name: string): string {
+  return name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+}
+
+function searchPlaces(places: IndexedPlace[], query: string): PlaceResult[] {
+  const term = normalizeName(query)
+  if (!term) return []
+  const matches: { place: PlaceResult; rank: number }[] = []
+  for (const [index, [name, lat, lon, subtitle, aliases]] of places.entries()) {
+    const normalizedName = normalizeName(name)
+    const names = [normalizedName, ...aliases.split(';').filter(Boolean).map(normalizeName)]
+    const ranks = names.map((candidate) => {
+      if (candidate === term) return 0
+      if (candidate.startsWith(term)) return 1
+      if (candidate.includes(` ${term}`)) return 2
+      return Infinity
+    })
+    const rank = Math.min(...ranks)
+    if (Number.isFinite(rank)) {
+      matches.push({ place: { id: String(index), name, lat, lon, subtitle }, rank })
+    }
   }
-  properties?: {
-    osm_id?: number
-    osm_type?: string
-    name?: string
-    street?: string
-    district?: string
-    locality?: string
-    city?: string
-    state?: string
-    osm_value?: string
-  }
+  return matches
+    .sort((a, b) => a.rank - b.rank || a.place.name.length - b.place.name.length)
+    .slice(0, 6)
+    .map(({ place }) => place)
 }
 
 type NearestMetroPanelProps = {
@@ -37,25 +65,11 @@ type NearestMetroPanelProps = {
   onFocusStation: (stationId: string) => void
 }
 
-// Delhi NCR bounding box (minLon, minLat, maxLon, maxLat) & center bias
-const NCR_BBOX = '76.7,28.25,77.65,28.95'
-const NCR_CENTER_LAT = '28.6139'
-const NCR_CENTER_LON = '77.2090'
-
 function formatDistance(km: number): string {
   if (km < 1) {
     return `${Math.round(km * 1000)} m`
   }
   return `${km.toFixed(1)} km`
-}
-
-function buildSubtitle(props: NonNullable<PhotonFeature['properties']>): string {
-  const parts = [
-    props.district || props.locality || props.street,
-    props.city || props.state,
-  ].filter((part): part is string => Boolean(part && part.trim()))
-  const unique = Array.from(new Set(parts))
-  return unique.join(' · ')
 }
 
 export default function NearestMetroPanel({
@@ -82,59 +96,23 @@ export default function NearestMetroPanel({
       return
     }
 
-    const controller = new AbortController()
+    let current = true
     const timer = window.setTimeout(async () => {
       setLoading(true)
       setError('')
       try {
-        const params = new URLSearchParams({
-          q: trimmed,
-          lat: NCR_CENTER_LAT,
-          lon: NCR_CENTER_LON,
-          bbox: NCR_BBOX,
-          limit: '6',
-          lang: 'en',
-        })
-        const response = await fetch(`https://photon.komoot.io/api/?${params}`, {
-          signal: controller.signal,
-        })
-        if (!response.ok) {
-          throw new Error(`Place search failed (${response.status})`)
-        }
-        const data = (await response.json()) as { features?: PhotonFeature[] }
-        const parsed: PlaceResult[] = []
-        for (const feature of data.features ?? []) {
-          const coords = feature.geometry?.coordinates
-          const props = feature.properties
-          if (!coords || coords.length < 2 || !props?.name) continue
-          const [lon, lat] = coords
-          const id = `${props.osm_type ?? 'x'}-${props.osm_id ?? `${lat}-${lon}`}`
-          parsed.push({
-            id,
-            name: props.name,
-            subtitle: buildSubtitle(props),
-            lat,
-            lon,
-          })
-        }
-        if (!controller.signal.aborted) {
-          setResults(parsed)
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setResults(null)
-          setError(err instanceof Error ? err.message : 'Unable to search places right now.')
-        }
+        const places = await loadPlaceIndex()
+        if (current) setResults(searchPlaces(places, trimmed))
+      } catch {
+        if (current) setError('Could not load places. Edit your search to try again.')
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-        }
+        if (current) setLoading(false)
       }
-    }, 300)
+    }, 150)
 
     return () => {
       window.clearTimeout(timer)
-      controller.abort()
+      current = false
     }
   }, [query, selectedPlace])
 
@@ -185,11 +163,9 @@ export default function NearestMetroPanel({
             const next = event.target.value
             setQuery(next)
             if (selectedPlace) setSelectedPlace(null)
-            if (next.trim().length < 2) {
-              setResults(null)
-              setError('')
-              setLoading(false)
-            }
+            setResults(null)
+            setError('')
+            setLoading(next.trim().length >= 2)
           }}
         />
         {query && (
@@ -213,9 +189,13 @@ export default function NearestMetroPanel({
 
       {!selectedPlace && !loading && !error && query.trim().length < 2 && (
         <p className="nearest-hint">
-          Powered by OpenStreetMap (Photon) · biased to Delhi NCR. Try &ldquo;Lodhi Garden&rdquo; or &ldquo;Khan Market&rdquo;.
+          Try &ldquo;Lodhi Garden&rdquo; or &ldquo;Khan Market&rdquo;.
         </p>
       )}
+
+      <p className="nearest-hint">
+        Place data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+      </p>
 
       {loading && <p className="nearest-status">Searching places…</p>}
       {error && <p className="nearest-error">{error}</p>}
