@@ -443,6 +443,13 @@ export default function App() {
               </li>
             ))}
           </ul>
+          <button type="button" onClick={() => {
+            mobileMenuRef.current?.close()
+            setShowMobileMap(false)
+            setNearestOpen(true)
+          }}>
+            Find closest metro
+          </button>
         </nav>
       </dialog>
 
@@ -646,38 +653,42 @@ export default function App() {
             </div>
           )}
 
-          {!loading && !error && !journeys && (
+          {(nearestOpen || (!loading && !error && !journeys)) && (
             <div className="empty-state">
-              <div className="quick-section">
-                <h2 className="quick-heading">Example routes</h2>
-                <ul className="quick-list">
-                  {QUICK_ROUTES.map((item) => (
-                    <li key={`${item.from.id}-${item.to.id}`}>
-                      <button
-                        type="button"
-                        className="quick-item"
-                        onClick={() => runQuickRoute(item.from, item.to)}
-                      >
-                        <div className="quick-item-top">
-                          <span className="quick-item-label">
-                            {item.from.name} <LineStrip lines={item.from.lines} mode="code" />
-                            {' → '}
-                            {item.to.name} <LineStrip lines={item.to.lines} mode="code" />
-                          </span>
-                          <ArrowRightIcon size={13} className="quick-item-arrow" />
-                        </div>
-                        <div className="quick-item-bottom">
-                          <span className="quick-item-note">{item.note}</span>
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {!loading && !error && !journeys && (
+                <>
+                  <div className="quick-section">
+                    <h2 className="quick-heading">Example routes</h2>
+                    <ul className="quick-list">
+                      {QUICK_ROUTES.map((item) => (
+                        <li key={`${item.from.id}-${item.to.id}`}>
+                          <button
+                            type="button"
+                            className="quick-item"
+                            onClick={() => runQuickRoute(item.from, item.to)}
+                          >
+                            <div className="quick-item-top">
+                              <span className="quick-item-label">
+                                {item.from.name} <LineStrip lines={item.from.lines} mode="code" />
+                                {' → '}
+                                {item.to.name} <LineStrip lines={item.to.lines} mode="code" />
+                              </span>
+                              <ArrowRightIcon size={13} className="quick-item-arrow" />
+                            </div>
+                            <div className="quick-item-bottom">
+                              <span className="quick-item-note">{item.note}</span>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
 
-              <div className="sheet-footnote">
-                Travel times are approximate and exclude the initial train wait.
-              </div>
+                  <div className="sheet-footnote">
+                    Travel times are approximate and exclude the initial train wait.
+                  </div>
+                </>
+              )}
 
               {!nearestOpen ? (
                 <button
