@@ -3,6 +3,7 @@ import {
   AlertIcon,
   ArrowRightIcon,
   CheckIcon,
+  CloseIcon,
   MoonIcon,
   PinIcon,
   SunIcon,
@@ -16,7 +17,7 @@ import RouteComparisonCards from './components/RouteComparisonCards'
 import StationPicker from './components/StationPicker'
 
 const SatelliteMap = lazy(() => import('./components/SatelliteMap'))
-import { sameJourney } from './lib/lines'
+import { getLineMeta, getLineVarName, LINE_ORDER, sameJourney } from './lib/lines'
 import type { ThemeMode } from './lib/lines'
 import { METRO_NETWORK, STATION_BY_ID } from './lib/network'
 import type { JourneyComparison, RouteOptionKey, Station } from './types'
@@ -114,7 +115,15 @@ export default function App() {
   const [pickerReset, setPickerReset] = useState(0)
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches)
   const [showMobileMap, setShowMobileMap] = useState(false)
+  const [mobileLine, setMobileLine] = useState<string | null>(null)
+  const [mobileLinesOpen, setMobileLinesOpen] = useState(false)
+  const mobileMenuRef = useRef<HTMLDialogElement>(null)
   const mobileMapOpen = isMobile && showMobileMap
+  const selectedMapLine = mobileMapOpen ? mobileLine : null
+
+  useEffect(() => {
+    if (!isMobile) mobileMenuRef.current?.close()
+  }, [isMobile])
   const [highlightedStationId, setHighlightedStationId] = useState<string | null>(null)
   const [nearestOpen, setNearestOpen] = useState(false)
   const [focusStationTrigger, setFocusStationTrigger] = useState<{
@@ -331,11 +340,20 @@ export default function App() {
   }
 
   function handleFocusStationFromItinerary(stationId: string) {
+    setMobileLine(null)
     setFocusStationTrigger((prev) => ({
       id: stationId,
       nonce: (prev?.nonce ?? 0) + 1,
     }))
     if (isMobile) setShowMobileMap(true)
+  }
+
+  function openMobileMap(line: string | null = null) {
+    mobileMenuRef.current?.close()
+    setMobileLine(line)
+    setFocusStationTrigger(null)
+    setMapMode('schematic')
+    setShowMobileMap(true)
   }
 
   const hasResults = Boolean(journeys && (journeys.fastest || journeys.fewest_transfers))
@@ -377,11 +395,61 @@ export default function App() {
           >
             {theme === 'light' ? <MoonIcon size={15} /> : <SunIcon size={15} />}
           </button>
-          <button type="button" className="utility-btn" onClick={resetAll}>
-            Clear
-          </button>
+          {isMobile ? (
+            <button
+              type="button"
+              className="utility-btn utility-btn--menu"
+              aria-label="Open navigation"
+              aria-haspopup="dialog"
+              aria-controls="mobile-navigation"
+              onClick={() => mobileMenuRef.current?.showModal()}
+            >
+              <svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+          ) : (
+            <button type="button" className="utility-btn" onClick={resetAll}>
+              Clear
+            </button>
+          )}
         </div>
       </header>
+
+      <dialog ref={mobileMenuRef} id="mobile-navigation" className="mobile-navigation" aria-label="Navigation">
+        <div className="mobile-navigation-header">
+          <button type="button" className="utility-btn" aria-label="Close navigation" onClick={() => mobileMenuRef.current?.close()}>
+            <CloseIcon size={17} />
+          </button>
+        </div>
+        <nav aria-label="Mobile navigation">
+          <button type="button" onClick={() => {
+            mobileMenuRef.current?.close()
+            setShowMobileMap(false)
+          }}>
+            Find route
+          </button>
+          <button type="button" onClick={() => openMobileMap()}>Delhi Metro Map</button>
+          <button
+            type="button"
+            aria-expanded={mobileLinesOpen}
+            aria-controls="mobile-navigation-lines"
+            onClick={() => setMobileLinesOpen((open) => !open)}
+          >
+            Lines <span aria-hidden="true">{mobileLinesOpen ? '−' : '+'}</span>
+          </button>
+          <ul id="mobile-navigation-lines" hidden={!mobileLinesOpen}>
+            {LINE_ORDER.map((line) => (
+              <li key={line}>
+                <button type="button" aria-current={selectedMapLine === line || undefined} onClick={() => openMobileMap(line)}>
+                  <span className="map-legend-swatch" style={{ backgroundColor: `var(--line-${getLineVarName(line)})` }} />
+                  {getLineMeta(line).label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </dialog>
 
       {(!isMobile || mobileMapOpen) && (
         <main
@@ -413,14 +481,16 @@ export default function App() {
             </Suspense>
           ) : (
             <MetroMap
-              journey={activeJourney}
-              from={from}
-              to={to}
-              highlightedStationId={highlightedStationId}
+              journey={selectedMapLine ? null : activeJourney}
+              from={selectedMapLine ? null : from}
+              to={selectedMapLine ? null : to}
+              highlightedStationId={selectedMapLine ? null : highlightedStationId}
+              selectedLine={selectedMapLine}
               focusStationTrigger={focusStationTrigger}
               onPickOrigin={handleMapPickOrigin}
               onPickDestination={handleMapPickDestination}
               onSwitchToSatellite={() => {
+                setMobileLine(null)
                 setFocusStationTrigger(null)
                 setMapMode('satellite')
               }}
@@ -435,19 +505,6 @@ export default function App() {
         aria-label="Route planner"
       >
         <div className="planner-box">
-          {isMobile && (
-            <button
-              type="button"
-              className="btn btn--secondary mobile-show-map"
-              onClick={() => {
-                setFocusStationTrigger(null)
-                setMapMode('schematic')
-                setShowMobileMap(true)
-              }}
-            >
-              Delhi metro map
-            </button>
-          )}
           <div className="picker-stack">
             <StationPicker
               key={`from-${pickerReset}`}

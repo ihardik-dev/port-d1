@@ -25,6 +25,7 @@ type ViewBox = { x: number; y: number; w: number; h: number }
 type MapSize = { width: number; height: number }
 
 const MIN_W = 140
+const STATION_LABEL_SIZE_PX = 12 * 0.96
 
 function getMapScale(viewBox: ViewBox, size: MapSize): number {
   return Math.min(size.width / viewBox.w, size.height / viewBox.h)
@@ -122,7 +123,7 @@ function resolveZoomLabels(
   const gap = 7.5 * markerScale
 
   for (const s of candidates) {
-    const fs = labelFontSize * (s.interchange ? 0.84 : 0.72)
+    const fs = labelFontSize
     const w = s.name.length * fs * 0.54 + 4 * markerScale
     const h = fs + 2.8 * markerScale
 
@@ -212,7 +213,7 @@ function resolveRoutePlaques(
   activeCoords: Array<{ x: number; y: number }>,
   viewBox: ViewBox,
   markerScale: number,
-  baseFontSize: number,
+  fontSize: number,
   safeBottomSvg: number,
 ): PlacedPlaque[] {
   const placed: PlacedPlaque[] = []
@@ -226,7 +227,6 @@ function resolveRoutePlaques(
 
   for (const item of items) {
     const { station, role } = item
-    const fontSize = (role === 'transfer' ? 0.88 : 0.96) * baseFontSize
     const w = Math.max(44 * markerScale, station.name.length * fontSize * 0.56 + padX * 1.6)
     const h = fontSize + 6 * markerScale
 
@@ -398,6 +398,7 @@ function computeFitBox(
 
 type MetroMapProps = {
   journey: Journey | null
+  selectedLine: string | null
   from: Station | null
   to: Station | null
   highlightedStationId: string | null
@@ -409,6 +410,7 @@ type MetroMapProps = {
 
 export default function MetroMap({
   journey,
+  selectedLine,
   from,
   to,
   highlightedStationId,
@@ -440,7 +442,7 @@ export default function MetroMap({
   const [legendOpen, setLegendOpen] = useState(false)
   const [lockedLegendLine, setLockedLegendLine] = useState<string | null>(null)
   const [hoveredLegendLine, setHoveredLegendLine] = useState<string | null>(null)
-  const activeLegendLine = hoveredLegendLine ?? lockedLegendLine
+  const activeLegendLine = selectedLine ?? hoveredLegendLine ?? lockedLegendLine
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -517,11 +519,14 @@ export default function MetroMap({
     return () => observer.disconnect()
   }, [])
 
-  // Fit before the first paint when returning from Satellite view with a journey.
+  // Fit the selected line or journey before the map's first paint.
   useLayoutEffect(() => {
     if (!mapAspect) return
-    const target = journey?.station_ids.length
-      ? computeFitBox(journey.station_ids, mapAspect)
+    const stationIds = selectedLine
+      ? METRO_NETWORK.stations.filter((station) => station.lines.includes(selectedLine)).map((station) => station.id)
+      : journey?.station_ids
+    const target = stationIds?.length
+      ? computeFitBox(stationIds, mapAspect)
       : getFullViewForViewport()
     if (!hasFittedInitialView.current) {
       hasFittedInitialView.current = true
@@ -530,7 +535,7 @@ export default function MetroMap({
     } else {
       animateToBox(target)
     }
-  }, [journey, mapAspect, animateToBox])
+  }, [journey, selectedLine, mapAspect, animateToBox])
 
   // Pan to station when clicked in itinerary
   useEffect(() => {
@@ -811,12 +816,11 @@ export default function MetroMap({
     }
   }
 
-  const labelFontSize = Math.max(6.2, Math.min(10.6, 10.2 / Math.pow(zoomRatio, 0.72)))
-  const atlasLabelFontSize = labelFontSize * 0.9 * 1.2
   const baseLineWidth = Math.max(1.1, Math.min(2.8, 1.8 / Math.pow(zoomRatio, 0.58)))
   const activeLineWidth = Math.max(1.8, Math.min(4.8, 3.4 / Math.pow(zoomRatio, 0.58)))
   const markerScale = Math.min(1.08, 1 / Math.pow(zoomRatio, 0.65))
   const svgUnitsPerPixel = mapSize ? 1 / getMapScale(viewBox, mapSize) : 1
+  const labelFontSize = STATION_LABEL_SIZE_PX * svgUnitsPerPixel
   const showInterchangeLabels = zoomRatio >= 1.45
   const showAllStationLabels = zoomRatio >= 1.9
 
@@ -840,17 +844,17 @@ export default function MetroMap({
       activeCoords,
       visibleBox,
       svgUnitsPerPixel,
-      12 * svgUnitsPerPixel,
+      labelFontSize,
       isDesktop ? 48 * svgUnitsPerPixel : 0,
     )
-  }, [journey, routeInfo, viewBox, mapSize, svgUnitsPerPixel])
+  }, [journey, routeInfo, viewBox, mapSize, svgUnitsPerPixel, labelFontSize])
 
   const placedZoomLabels = useMemo(() => {
     if (!showInterchangeLabels && !showAllStationLabels) return []
     const atlasRects = journey ? placedPlaques : ATLAS_LABELS.map((item) => {
       const s = STATION_BY_ID.get(item.id)
       if (!s) return null
-      const fs = atlasLabelFontSize
+      const fs = labelFontSize
       const textW = item.label.length * fs * 0.56
       const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
       const badgeW = badgeMeta
@@ -881,7 +885,7 @@ export default function MetroMap({
       labelFontSize,
       showAllStationLabels,
     )
-  }, [showInterchangeLabels, showAllStationLabels, journey, placedPlaques, viewBox, markerScale, labelFontSize, atlasLabelFontSize])
+  }, [showInterchangeLabels, showAllStationLabels, journey, placedPlaques, viewBox, markerScale, labelFontSize])
 
   return (
     <div className="map-stage">
@@ -1199,7 +1203,7 @@ export default function MetroMap({
               const s = STATION_BY_ID.get(item.id)
               if (!s) return null
               const dim = Boolean(activeLegendLine && !s.lines.includes(activeLegendLine))
-              const fs = atlasLabelFontSize
+              const fs = labelFontSize
               const textW = item.label.length * fs * 0.56
               const badgeMeta = item.badgeLine ? getLineMeta(item.badgeLine) : null
               const badgeW = badgeMeta
