@@ -382,22 +382,21 @@ function computeFitBox(
         ? window.innerHeight / window.innerWidth
         : aspect
 
-  // A fitted route leaves room for its labels and the mobile sheet.
-  const availFractionX = isDesktop ? 0.7 : 0.9
-  const availFractionY = isDesktop ? 0.5 : 0.34
-  const neededVisibleW = (spanX * (1 + padFactor * 2)) / availFractionX
-  const neededVisibleH = (spanY * (1 + padFactor * 2)) / availFractionY
+  // The docked desktop planner leaves the entire map available for fitting.
+  const mobilePadding = 1 + padFactor * 2
+  const neededVisibleW = spanX / (isDesktop ? 0.78 : 0.9 / mobilePadding)
+  const neededVisibleH = spanY / (isDesktop ? 0.76 : 0.34 / mobilePadding)
 
   const widthPerUnit = Math.max(1, aspect / actualAspect)
   const heightPerUnit = Math.max(aspect, actualAspect)
   const fitWidth = Math.max(neededVisibleW / widthPerUnit, neededVisibleH / heightPerUnit)
-  const w = Math.max(260, Math.min(VIEW_WIDTH * 1.48, fitWidth))
+  const w = Math.max(isDesktop ? MIN_W : 260, Math.min(VIEW_WIDTH * 1.48, fitWidth))
   const h = w * aspect
 
   const cx = (minX + maxX) / 2
   const cy = (minY + maxY) / 2
-  const camOffsetX = isDesktop ? -w * widthPerUnit * 0.085 : 0
-  const camOffsetY = isDesktop ? -h * 0.205 : w * heightPerUnit * 0.24
+  const camOffsetX = isDesktop ? w * widthPerUnit * 0.04 : 0
+  const camOffsetY = w * heightPerUnit * (isDesktop ? 0.035 : 0.24)
   return clampView({ x: cx - w / 2 + camOffsetX, y: cy - h / 2 + camOffsetY, w, h })
 }
 
