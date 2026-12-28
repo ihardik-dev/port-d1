@@ -2178,7 +2178,28 @@ input:focus-visible,
 .picker-marker .line-dot { animation: fill-marker 190ms var(--spring); }
 .duration-accessible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .route-card-time { font-variant-numeric: tabular-nums; }
+
+.map-entry-ripple line {
+  animation: map-entry-ripple 380ms ease-in-out both;
+}
+
+@keyframes map-entry-ripple {
+  0%, 100% { opacity: 0; }
+  45% { opacity: 0.62; }
+}
+
+.quick-item:focus-visible,
+.quick-item:active {
+  background: var(--bg-hover);
+}
+
+@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .quick-item-arrow { transition: translate 120ms ease-out; }
+  .quick-item:active .quick-item-arrow { translate: 4px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .map-entry-ripple { display: none; }
   .map-edges-active line, .picker-marker .line-dot, .itin-reveal {
     animation: none !important;
     transition: none !important;

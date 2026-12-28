@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, RefObject, WheelEvent as ReactWheelEvent } from 'react'
 import { getLineMeta, getLineVarName, LINE_ORDER, sortLineKeys } from '../lib/lines'
 import {
   getEdgePairKey,
@@ -406,6 +406,10 @@ function computeFitBox(
 
 type MetroMapProps = {
   isMobile: boolean
+  schematicOpened: RefObject<boolean>
+  visible: boolean
+  idle: boolean
+  previewStations: readonly Station[] | null
   journey: Journey | null
   selectedLine: string | null
   from: Station | null
@@ -419,6 +423,10 @@ type MetroMapProps = {
 
 export default function MetroMap({
   isMobile,
+  schematicOpened,
+  visible,
+  idle,
+  previewStations,
   journey,
   selectedLine,
   from,
@@ -430,6 +438,21 @@ export default function MetroMap({
   onSwitchToSatellite,
 }: MetroMapProps) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const [showEntryRipple, setShowEntryRipple] = useState(false)
+  useEffect(() => {
+    if (!visible || schematicOpened.current) return
+    const frame = requestAnimationFrame(() => {
+      schematicOpened.current = true
+      if (idle && !matchMedia('(prefers-reduced-motion: reduce)').matches) setShowEntryRipple(true)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [visible, idle, schematicOpened])
+
+  useEffect(() => {
+    if (!showEntryRipple) return
+    const timeout = window.setTimeout(() => setShowEntryRipple(false), 1050)
+    return () => window.clearTimeout(timeout)
+  }, [showEntryRipple])
   const riverPathId = useId()
   const touchPoints = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef<{ box: ViewBox; distance: number; x: number; y: number } | null>(null)
@@ -1146,6 +1169,31 @@ export default function MetroMap({
           </g>
         )}
 
+        {showEntryRipple && idle && !prefersReducedMotion && (
+          <g className="map-entry-ripple" aria-hidden="true" pointerEvents="none">
+            {METRO_NETWORK.edges.map(([fromId, toId, line]) => {
+              if (line !== 'YELLOW' && line !== 'BLUE' && line !== 'MAGENTA') return null
+              const start = STATION_BY_ID.get(fromId)
+              const end = STATION_BY_ID.get(toId)
+              if (!start || !end) return null
+              const distance = Math.hypot((start.x + end.x) / 2 - VIEW_WIDTH / 2, (start.y + end.y) / 2 - VIEW_HEIGHT / 2)
+              return (
+                <line
+                  key={`${fromId}-${toId}-${line}`}
+                  x1={start.x}
+                  y1={start.y}
+                  x2={end.x}
+                  y2={end.y}
+                  stroke={`var(--line-${getLineVarName(line)})`}
+                  strokeWidth={baseLineWidth * 2.6}
+                  strokeLinecap="round"
+                  style={{ animationDelay: `${Math.min(640, distance * 1.35)}ms` }}
+                />
+              )
+            })}
+          </g>
+        )}
+
         {/* Base station nodes */}
         <g className="map-stations">
           {METRO_NETWORK.stations.map((station) => {
@@ -1218,6 +1266,22 @@ export default function MetroMap({
             )
           })}
         </g>
+
+        {previewStations && !journey && !selectedLine && (
+          <g className="map-example-preview" aria-hidden="true" pointerEvents="none">
+            {previewStations.map((endpoint) => {
+              const station = STATION_BY_ID.get(endpoint.id)
+              if (!station) return null
+              const color = endpoint.lines[0] ? `var(--line-${getLineVarName(endpoint.lines[0])})` : 'currentColor'
+              return (
+                <g key={endpoint.id}>
+                  <circle cx={station.x} cy={station.y} r={10 * svgUnitsPerPixel} fill="var(--bg-canvas)" stroke={color} strokeWidth={2.5 * svgUnitsPerPixel} />
+                  <circle cx={station.x} cy={station.y} r={4 * svgUnitsPerPixel} fill={color} />
+                </g>
+              )
+            })}
+          </g>
+        )}
 
         {/* Train marker follows the active route geometry. */}
         {!prefersReducedMotion && routeInfo.pulsePath && (

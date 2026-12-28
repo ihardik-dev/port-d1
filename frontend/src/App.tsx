@@ -73,6 +73,12 @@ function clearRouteUrl() {
   window.history.replaceState(null, '', window.location.pathname)
 }
 
+const RETRYABLE_JOURNEY_STATUSES = new Set([500, 502, 503, 504, 520, 521, 522, 523, 524])
+const JOURNEY_ERROR_MESSAGE = 'The route service couldn’t complete this search. Please try again.'
+const JOURNEY_STARTUP_MESSAGE = 'The route service is getting ready. Wait a few seconds, then try again.'
+
+class JourneyStartupError extends Error {}
+
 async function fetchJourneys(
   originId: string,
   destinationId: string,
@@ -82,8 +88,23 @@ async function fetchJourneys(
     origin_id: originId,
     destination_id: destinationId,
   })
-  const response = await fetch(`/journeys?${params}`, { signal })
+  const url = `/journeys?${params}`
+  let response: Response | undefined
+  try {
+    response = await fetch(url, { signal })
+  } catch (error) {
+    if (signal.aborted || !(error instanceof TypeError)) throw error
+  }
+  // Retry a transient failure once while the search stays in its loading state.
+  if (!response || RETRYABLE_JOURNEY_STATUSES.has(response.status)) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 350))
+    signal.throwIfAborted()
+    response = await fetch(url, { signal })
+  }
   if (!response.ok) {
+    if (response.status !== 500 && RETRYABLE_JOURNEY_STATUSES.has(response.status)) {
+      throw new JourneyStartupError(JOURNEY_STARTUP_MESSAGE)
+    }
     throw new Error(`Journey search failed (${response.status})`)
   }
   return response.json()
@@ -95,6 +116,9 @@ export default function App() {
     return !params.has('from') && !params.has('to')
   })
   const planner = useRef<HTMLElement>(null)
+  const schematicOpened = useRef(false)
+  const [hoveredExample, setHoveredExample] = useState<number | null>(null)
+  const [focusedExample, setFocusedExample] = useState<number | null>(null)
   const [skippingOpening, setSkippingOpening] = useState(false)
   const focusPlanner = useCallback(() => {
     requestAnimationFrame(() => planner.current?.focus({ preventScroll: true }))
@@ -227,9 +251,9 @@ export default function App() {
         }
         setSelectedOption(results.fastest ? 'fastest' : 'fewest_transfers')
         setJourneys(results)
-      } catch {
+      } catch (error) {
         if (!controller.signal.aborted) {
-          setError('Could not load this route. Make sure the FastAPI backend is running on port 8000.')
+          setError(error instanceof JourneyStartupError ? error.message : JOURNEY_ERROR_MESSAGE)
         }
       } finally {
         if (activeRequest.current === controller) {
@@ -317,6 +341,8 @@ export default function App() {
   }
 
   async function loadRoute(origin: Station, destination: Station) {
+    setHoveredExample(null)
+    setFocusedExample(null)
     activeRequest.current?.abort()
     const controller = new AbortController()
     activeRequest.current = controller
@@ -333,9 +359,9 @@ export default function App() {
         setJourneys(results)
         setRouteUrl(origin.id, destination.id)
       }
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted) {
-        setError('Could not reach the routing API. Verify the backend is running on port 8000 and retry.')
+        setError(error instanceof JourneyStartupError ? error.message : JOURNEY_ERROR_MESSAGE)
       }
     } finally {
       if (activeRequest.current === controller) {
@@ -404,6 +430,11 @@ export default function App() {
   const activeJourneyKey = activeJourney
     ? `${selectedOption}-${activeJourney.station_ids.join('-')}-${activeJourney.total_seconds}`
     : 'none'
+
+  const exampleIndex = hoveredExample ?? focusedExample
+  const examplePreview = !isMobile && !loading && !error && !journeys && exampleIndex !== null
+    ? QUICK_ROUTES[exampleIndex]
+    : null
 
   return (
     <>
@@ -538,6 +569,10 @@ export default function App() {
           ) : (
             <MetroMap
               isMobile={isMobile}
+              schematicOpened={schematicOpened}
+              visible={!opening || skippingOpening}
+              idle={!loading && !journeys && !from && !to && !error && !selectedMapLine}
+              previewStations={examplePreview ? [examplePreview.from, examplePreview.to] : null}
               journey={selectedMapLine ? null : activeJourney}
               from={selectedMapLine ? null : from}
               to={selectedMapLine ? null : to}
@@ -718,11 +753,19 @@ export default function App() {
                   <div className="quick-section">
                     <h2 className="quick-heading">Example routes</h2>
                     <ul className="quick-list">
-                      {QUICK_ROUTES.map((item) => (
+                      {QUICK_ROUTES.map((item, index) => (
                         <li key={`${item.from.id}-${item.to.id}`}>
                           <button
                             type="button"
                             className="quick-item"
+                            onPointerEnter={(event) => {
+                              if (!isMobile && event.pointerType === 'mouse') setHoveredExample(index)
+                            }}
+                            onPointerLeave={() => setHoveredExample(null)}
+                            onFocus={(event) => {
+                              if (!isMobile && event.currentTarget.matches(':focus-visible')) setFocusedExample(index)
+                            }}
+                            onBlur={() => setFocusedExample(null)}
                             onClick={() => runQuickRoute(item.from, item.to)}
                           >
                             <div className="quick-item-top">
