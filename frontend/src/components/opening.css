@@ -23,7 +23,7 @@
 .opening-scroll::after {
   content: '';
   display: block;
-  height: 235dvh;
+  height: calc(235dvh / 0.75);
 }
 .opening-frame {
   position: sticky;
