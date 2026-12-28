@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import Opening from './components/Opening'
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -89,7 +90,30 @@ async function fetchJourneys(
 }
 
 export default function App() {
+  const [opening, setOpening] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return !params.has('from') && !params.has('to')
+  })
+  const planner = useRef<HTMLElement>(null)
+  const [skippingOpening, setSkippingOpening] = useState(false)
+  const focusPlanner = useCallback(() => {
+    requestAnimationFrame(() => planner.current?.focus({ preventScroll: true }))
+  }, [])
+  const enter = useCallback(() => {
+    setOpening(false)
+    focusPlanner()
+  }, [focusPlanner])
+  function skipOpening() {
+    if (skippingOpening) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      enter()
+      return
+    }
+    setSkippingOpening(true)
+    focusPlanner()
+  }
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme)
+  const logoUrl = `${import.meta.env.BASE_URL}${theme === 'dark' ? 'planner-logo-dark.svg' : 'planner-logo.svg'}`
   const [mapMode, setMapMode] = useState<'schematic' | 'satellite'>('schematic')
   const [from, setFrom] = useState<Station | null>(() => {
     const originId = new URLSearchParams(window.location.search).get('from')
@@ -141,12 +165,14 @@ export default function App() {
   // Apply theme attribute & persist
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (favicon) favicon.href = logoUrl
     try {
       window.localStorage.setItem('metro-theme', theme)
     } catch {
       // Ignore storage quota / privacy mode errors
     }
-  }, [theme])
+  }, [theme, logoUrl])
 
   // Focus From input on "/" shortcut when not editing a field
   useEffect(() => {
@@ -162,11 +188,12 @@ export default function App() {
         return
       }
       event.preventDefault()
-      fromInputRef.current?.focus()
+      if (opening) enter()
+      requestAnimationFrame(() => fromInputRef.current?.focus())
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [enter, opening])
 
   // Load shared route from URL params on initial mount
   useEffect(() => {
@@ -267,6 +294,18 @@ export default function App() {
   }
 
   function swapStations() {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const fields = planner.current?.querySelectorAll<HTMLElement>('.picker-input-wrap')
+      if (fields?.length === 2) {
+        fields.forEach(field => field.getAnimations().forEach(animation => animation.cancel()))
+        const gap = fields[1].getBoundingClientRect().top - fields[0].getBoundingClientRect().top
+        fields.forEach((field, i) => field.animate([
+          { translate: `0 ${i ? -gap : gap}px` },
+          { translate: `${i ? -8 : 8}px 0`, opacity: .55, offset: .75 },
+          { translate: '0 0', opacity: 1 },
+        ], { duration: 220, easing: 'ease-out' }))
+      }
+    }
     const nextFrom = to
     const nextTo = from
     setFrom(nextFrom)
@@ -367,11 +406,23 @@ export default function App() {
     : 'none'
 
   return (
-    <div className={`app-viewport${mobileMapOpen ? ' app-viewport--map-open' : ''}`}>
+    <>
+    {opening && (
+      <Opening
+        enter={enter}
+        skip={skipOpening}
+        skipping={skippingOpening}
+        finishSkip={() => setOpening(false)}
+        dark={theme === 'dark'}
+        logoUrl={logoUrl}
+        toggleTheme={toggleTheme}
+      />
+    )}
+    <div inert={opening && !skippingOpening} className={`app-viewport${mobileMapOpen ? ' app-viewport--map-open' : ''}`}>
       <header className="app-header">
         <h1 className="app-title">
           <a className="app-brand" href={import.meta.env.BASE_URL}>
-            <img className="app-brand-logo" src={`${import.meta.env.BASE_URL}planner-favicon.png`} alt="" width="23" height="24" />
+            <img className="app-brand-logo" src={logoUrl} alt="" width="23" height="24" />
             Delhi Metro
           </a>
         </h1>
@@ -506,6 +557,8 @@ export default function App() {
       )}
 
       <aside
+        ref={planner}
+        tabIndex={-1}
         className={`planner-card${!journeys && !loading && !error ? ' planner-card--opening' : ''}`}
         hidden={mobileMapOpen}
         aria-label="Route planner"
@@ -748,5 +801,6 @@ export default function App() {
         </div>
       </aside>
     </div>
+    </>
   )
 }

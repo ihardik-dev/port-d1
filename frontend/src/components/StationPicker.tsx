@@ -156,7 +156,7 @@ export default function StationPicker({
 
       <div className="picker-input-wrap">
         <span className="picker-marker">
-          {selectedLines[0] && <LineBadge line={selectedLines[0]} variant="dot" />}
+          {selectedLines[0] && <LineBadge key={selected?.id} line={selectedLines[0]} variant="dot" />}
         </span>
         <input
           ref={resolvedInputRef}

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   buildComparisonInsight,
   formatDuration,
@@ -8,6 +9,29 @@ import {
 import { getDirectDistanceKm, getJourneyDistanceKm } from '../lib/network'
 import type { Journey, RouteOptionKey, TrainLeg } from '../types'
 import { AlertIcon } from './Icons'
+
+function TravelTime({ seconds }: { seconds: number }) {
+  const label = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const node = label.current
+    if (!node || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const start = performance.now()
+    let frame = 0
+    function tick(now: number) {
+      const progress = Math.min(1, Math.max(0, now - start) / 200)
+      if (node) node.textContent = formatDuration(seconds * (1 - (1 - progress) ** 3))
+      if (progress < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [seconds])
+  return (
+    <div className="route-card-time">
+      <span className="duration-accessible">{formatDuration(seconds)}</span>
+      <span ref={label} aria-hidden="true">{formatDuration(seconds)}</span>
+    </div>
+  )
+}
 
 type RouteComparisonCardsProps = {
   fastest: Journey | null
@@ -70,7 +94,7 @@ function RouteCard({
         {active && !single && <span className="route-card-active-dot" aria-hidden="true" />}
         <span className="route-card-tag">{tag}</span>
       </div>
-      <div className="route-card-time">{formatDuration(journey.total_seconds)}</div>
+      <TravelTime seconds={journey.total_seconds} />
       <div className="route-card-metrics">
         <span className="route-card-metrics-row">
           <span>

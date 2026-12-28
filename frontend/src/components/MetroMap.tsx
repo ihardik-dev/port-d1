@@ -24,6 +24,14 @@ import { LineStrip } from './LineBadge'
 type ViewBox = { x: number; y: number; w: number; h: number }
 type MapSize = { width: number; height: number }
 
+function strokeTiming(index: number, count: number, reverse: boolean) {
+  const step = (reverse ? 175 : 330) / count
+  return {
+    strokeDasharray: '1 2',
+    animation: `trace-route ${step}ms linear ${(reverse ? count - index - 1 : index) * step}ms ${reverse ? 'reverse' : 'normal'} both`,
+  }
+}
+
 const MIN_W = 140
 const STATION_LABEL_SIZE_PX = 12 * 0.96
 
@@ -699,6 +707,21 @@ export default function MetroMap({
     }
   }, [journey, from, to])
 
+  // Retain only the previous track during the short reverse stroke on Clear.
+  const [lastRoute, setLastRoute] = useState(routeInfo)
+  const [leaving, setLeaving] = useState<typeof routeInfo | null>(null)
+  if (lastRoute !== routeInfo) {
+    setLastRoute(routeInfo)
+    const cleared = !journey && !from && !to && lastRoute.activeSegments.length > 0
+    setLeaving(cleared && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? lastRoute : null)
+  }
+  useEffect(() => {
+    if (!leaving) return
+    const timer = window.setTimeout(() => setLeaving(null), 200)
+    return () => window.clearTimeout(timer)
+  }, [leaving])
+  const retracting = !!leaving
+  const track = leaving ?? routeInfo
   const zoomRatio = VIEW_WIDTH / viewBox.w
   const effectiveHoverId = highlightedStationId ?? hoveredStationId
   const hoveredStation = effectiveHoverId ? STATION_BY_ID.get(effectiveHoverId) ?? null : null
@@ -1052,9 +1075,9 @@ export default function MetroMap({
         </g>
 
         {/* Active journey edges (with solid crisp casing) */}
-        {routeInfo.activeSegments.length > 0 && (
-          <g className="map-edges-active">
-            {routeInfo.activeSegments.map((seg) => {
+        {track.activeSegments.length > 0 && (
+          <g key={track.pulseKey + String(retracting)} className="map-edges-active" pointerEvents="none">
+            {track.activeSegments.map((seg, index) => {
               const a = STATION_BY_ID.get(seg.fromId)
               const b = STATION_BY_ID.get(seg.toId)
               if (!a || !b) return null
@@ -1068,6 +1091,8 @@ export default function MetroMap({
               return (
                 <line
                   key={`casing-${seg.key}-${pairKey}`}
+                  pathLength={1}
+                  style={strokeTiming(index, track.activeSegments.length, retracting)}
                   x1={x1}
                   y1={y1}
                   x2={x2}
@@ -1078,7 +1103,7 @@ export default function MetroMap({
                 />
               )
             })}
-            {routeInfo.activeSegments.map((seg) => {
+            {track.activeSegments.map((seg, index) => {
               const a = STATION_BY_ID.get(seg.fromId)
               const b = STATION_BY_ID.get(seg.toId)
               if (!a || !b) return null
@@ -1106,6 +1131,8 @@ export default function MetroMap({
               return (
                 <line
                   key={seg.key}
+                  pathLength={1}
+                  style={strokeTiming(index, track.activeSegments.length, retracting)}
                   x1={x1}
                   y1={y1}
                   x2={x2}
