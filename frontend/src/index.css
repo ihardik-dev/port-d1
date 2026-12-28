@@ -301,6 +301,9 @@ input:focus-visible,
 }
 
 .app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: inherit;
   text-decoration: none;
   font-size: 20px;
@@ -308,6 +311,13 @@ input:focus-visible,
   -webkit-text-stroke: 0.25px currentColor;
   letter-spacing: -0.025em;
   text-transform: uppercase;
+}
+
+.app-brand-logo {
+  display: block;
+  width: 0.96em;
+  height: 1em;
+  flex: none;
 }
 
 .utility-bar {
